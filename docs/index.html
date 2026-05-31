@@ -2851,29 +2851,77 @@
     }
 
     .diagnosis {
-      margin-bottom: 28px;
+      display: block;
+      margin-bottom: 32px;
+      border-top: 0;
+      border-bottom: 1px solid #171717;
+    }
+
+    .verdict {
+      min-height: 0;
+      padding: clamp(34px, 5vw, 58px) 0 clamp(30px, 4vw, 46px);
+      border-right: 0;
+    }
+
+    .verdict-signal {
+      grid-template-columns: 58px minmax(0, 1fr);
+      gap: clamp(20px, 3vw, 34px);
+      align-items: start;
+      max-width: 980px;
+    }
+
+    .signal-dot {
+      margin-top: 8px;
+    }
+
+    .verdict-detail,
+    .verdict-runtime {
+      max-width: 840px;
+    }
+
+    .fact-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0 34px;
+      padding: 0;
+      border-top: 1px solid #171717;
     }
 
     .fact-row,
     .fact-row.process-fact {
-      grid-template-columns: 132px minmax(0, .72fr) minmax(0, 1fr);
-      gap: 12px 16px;
-      padding: 12px 0;
+      grid-template-columns: minmax(136px, .45fr) minmax(0, 1fr);
+      gap: 6px 16px;
+      align-items: start;
+      padding: 15px 0;
+      border-bottom: 1px solid #d8d0c5;
+    }
+
+    .fact-row:nth-last-child(-n+2) {
+      border-bottom: 0;
+    }
+
+    .fact-key {
+      align-self: start;
+      overflow-wrap: normal;
+      word-break: normal;
     }
 
     .fact-value {
-      font-size: 19px;
+      font-size: clamp(18px, 1.25vw, 21px);
       line-height: 1.3;
     }
 
     .fact-detail {
       font-size: 14px;
       line-height: 1.45;
+      grid-column: 2;
     }
 
     .fact-row.process-fact-compact {
-      grid-template-columns: 132px minmax(0, 1fr);
+      grid-column: 1 / -1;
+      grid-template-columns: minmax(136px, .22fr) minmax(0, 1fr);
       align-items: center;
+      border-bottom: 0;
     }
 
     .process-fact-compact .process-chip-list {
@@ -2926,7 +2974,7 @@
     }
 
     .metrics {
-      grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       margin-top: 4px;
       gap: 0;
     }
@@ -2997,6 +3045,19 @@
     }
 
     @media (max-width: 1180px) {
+      .fact-grid {
+        grid-template-columns: 1fr;
+        gap: 0;
+      }
+
+      .fact-row:nth-last-child(-n+2) {
+        border-bottom: 1px solid #d8d0c5;
+      }
+
+      .fact-row:last-child {
+        border-bottom: 0;
+      }
+
       .metrics {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
@@ -3022,6 +3083,20 @@
         grid-template-columns: 1fr;
         gap: 7px;
         padding: 12px 0;
+      }
+
+      .fact-detail {
+        grid-column: auto;
+      }
+
+      .verdict-signal {
+        grid-template-columns: 42px minmax(0, 1fr);
+        gap: 16px;
+      }
+
+      .signal-dot {
+        width: 28px;
+        height: 28px;
       }
 
       .process-fact-compact .process-chip-list {
@@ -3072,14 +3147,14 @@
         ['언어 전환', 'Switch language'],
         ['언어', 'Language'],
         ['한국어', 'Korean'],
-        ['측정 기간', 'Measurement Period'],
+        ['측정 기간', 'Period'],
         ['종합 판정', 'Power Consumption Assessment'],
         ['소비전력 판정', 'Power Consumption Assessment'],
-        ['소비전력 상태', 'Power Consumption Status'],
-        ['화면 조건', 'Display Conditions'],
+        ['소비전력 상태', 'Power status'],
+        ['화면 조건', 'Display'],
         ['배터리 효율', 'Battery Health'],
         ['충전 제한', 'Charge Limit'],
-        ['주요 프로세스', 'Main Processes'],
+        ['주요 프로세스', 'Main processes'],
         ['평균 소비전력', 'Average Power Consumption'],
         ['기준 범위', 'Expected Range'],
         ['분포', 'Distribution'],
@@ -3848,7 +3923,7 @@
 </details>
 
     <footer>
-      <div>생성 시간: 2026-06-01 02:24:22</div>
+      <div>생성 시간: 2026-06-01 02:37:59</div>
       <div>이 리포트는 배터리 고장 여부를 단독으로 확정하지 않고, 배터리 효율과 측정 구간의 시스템 소비전력을 분리해 보여줍니다.</div>
       <div>이 리포트는 Windows와 기기 펌웨어가 보고한 배터리 값을 사용합니다. 값은 기기와 드라이버 상태에 따라 달라질 수 있습니다.</div>
     </footer>
