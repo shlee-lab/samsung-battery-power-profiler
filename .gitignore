@@ -1,0 +1,19 @@
+# Generated profiler data
+*.csv
+*.log
+*.out.txt
+*.err.txt
+*.html
+!docs/
+!docs/*.html
+
+# Local output folders if users run from the repository
+reports/
+sessions/
+
+# Windows/editor noise
+Thumbs.db
+Desktop.ini
+.DS_Store
+.vscode/
+.idea/

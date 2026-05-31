@@ -1,0 +1,3857 @@
+﻿<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>배터리 전력 진단</title>
+  <style>
+    :root {
+      --bg: #0b0d10;
+      --panel: #111418;
+      --panel-2: #0f1216;
+      --panel-soft: #171b20;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --line: #2b3138;
+      --strong-line: #3d444d;
+      --normal: #7ee787;
+      --info: #58a6ff;
+      --elevated: #d29922;
+      --critical: #f85149;
+      --unknown: #8b949e;
+      --shadow: none;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Malgun Gothic", "Segoe UI Variable", "Segoe UI", Arial, sans-serif;
+      font-size: 16px;
+      line-height: 1.58;
+      text-rendering: optimizeLegibility;
+      -webkit-font-smoothing: antialiased;
+    }
+    main { position: relative; width: min(1280px, calc(100% - 40px)); margin: 0 auto; padding: 84px 0 52px; }
+    header {
+      padding: 18px 0 24px;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 22px;
+    }
+    .header-top {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 28px;
+    }
+    .header-device {
+      display: flex;
+      align-items: flex-start;
+      justify-content: flex-end;
+      gap: 12px;
+      min-width: min(560px, 100%);
+    }
+    .language-toggle {
+      appearance: none;
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      z-index: 20;
+      border: 1px solid var(--strong-line);
+      background: var(--text);
+      color: var(--text);
+      font: inherit;
+      line-height: 1;
+      padding: 9px 14px;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      border-radius: 999px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, .24);
+      transition: border-color .18s ease, background .18s ease, box-shadow .18s ease, transform .18s ease;
+    }
+    .language-toggle:hover,
+    .language-toggle:focus-visible {
+      border-color: #59636f;
+      background: #1d232a;
+      outline: none;
+      transform: translateY(-1px);
+    }
+    .lang-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--bg);
+      opacity: .95;
+    }
+    .lang-current {
+      color: var(--bg);
+      font-size: 13px;
+      font-weight: 820;
+      line-height: 1;
+      white-space: nowrap;
+    }
+    .lang-next {
+      color: color-mix(in srgb, var(--bg) 52%, transparent);
+      font-size: 12px;
+      font-weight: 760;
+      line-height: 1;
+      white-space: nowrap;
+    }
+    h1 { margin: 0; font-size: 31px; letter-spacing: 0; font-weight: 650; line-height: 1.16; }
+    h2 { font-size: 15px; margin: 34px 0 14px; color: #c9d1d9; text-transform: uppercase; letter-spacing: .08em; }
+    h3 { margin: 0; font-size: 18px; font-weight: 660; line-height: 1.25; }
+    .header-label {
+      color: var(--muted);
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: .07em;
+      margin-bottom: 7px;
+      font-weight: 700;
+    }
+    .period-block {
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
+    }
+    .period-value {
+      color: var(--text);
+      font-size: 23px;
+      font-weight: 680;
+      line-height: 1.32;
+    }
+    .duration-inline {
+      color: #aebbc8;
+      font-size: 18px;
+      font-weight: 650;
+      white-space: nowrap;
+    }
+    .model-block {
+      min-width: min(460px, 100%);
+      max-width: 560px;
+      display: grid;
+      gap: 1px;
+      background: var(--line);
+      border: 1px solid var(--line);
+      text-align: left;
+    }
+    .model-item {
+      display: grid;
+      grid-template-columns: 96px minmax(0, 1fr);
+      align-items: baseline;
+      gap: 14px;
+      background: var(--panel);
+      padding: 10px 12px;
+    }
+    .model-item-primary { background: var(--panel-soft); }
+    .model-item-label {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.3;
+      font-weight: 730;
+      letter-spacing: 0;
+      white-space: nowrap;
+    }
+    .model-item-value {
+      color: var(--text);
+      font-size: 18px;
+      font-weight: 730;
+      line-height: 1.28;
+      overflow-wrap: anywhere;
+    }
+    .model-item-detail {
+      color: #c9d1d9;
+      font-size: 15px;
+      font-weight: 640;
+    }
+    .diagnosis {
+      display: grid;
+      grid-template-columns: minmax(300px, .95fr) minmax(0, 2fr);
+      gap: 1px;
+      background: var(--line);
+      border: 1px solid var(--line);
+      margin-bottom: 18px;
+    }
+    .verdict {
+      background: var(--panel);
+      border: 0;
+      padding: 24px;
+      min-height: 190px;
+      position: relative;
+    }
+    .verdict-signal {
+      display: grid;
+      grid-template-columns: 58px minmax(0, 1fr);
+      gap: 20px;
+      align-items: center;
+    }
+    .signal-dot {
+      position: relative;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--unknown);
+      box-shadow:
+        0 0 0 10px rgba(139, 148, 158, .10),
+        0 0 0 22px rgba(139, 148, 158, .045);
+      animation: signalPulseUnknown 2.4s ease-out infinite;
+    }
+    .verdict.normal .signal-dot {
+      background: var(--normal);
+      box-shadow:
+        0 0 0 10px rgba(126, 231, 135, .11),
+        0 0 0 22px rgba(126, 231, 135, .045);
+      animation-name: signalPulseNormal;
+    }
+    .verdict.elevated .signal-dot {
+      background: var(--elevated);
+      box-shadow:
+        0 0 0 10px rgba(210, 153, 34, .12),
+        0 0 0 22px rgba(210, 153, 34, .05);
+      animation-name: signalPulseElevated;
+    }
+    .verdict.high .signal-dot,
+    .verdict.critical .signal-dot {
+      background: var(--critical);
+      box-shadow:
+        0 0 0 10px rgba(248, 81, 73, .12),
+        0 0 0 22px rgba(248, 81, 73, .05);
+      animation-name: signalPulseCritical;
+    }
+    @keyframes signalPulseElevated {
+      0% { box-shadow: 0 0 0 0 rgba(210, 153, 34, .28), 0 0 0 10px rgba(210, 153, 34, .12); }
+      70% { box-shadow: 0 0 0 16px rgba(210, 153, 34, 0), 0 0 0 24px rgba(210, 153, 34, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(210, 153, 34, 0), 0 0 0 10px rgba(210, 153, 34, .12); }
+    }
+    @keyframes signalPulseNormal {
+      0% { box-shadow: 0 0 0 0 rgba(126, 231, 135, .22), 0 0 0 10px rgba(126, 231, 135, .10); }
+      70% { box-shadow: 0 0 0 16px rgba(126, 231, 135, 0), 0 0 0 24px rgba(126, 231, 135, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(126, 231, 135, 0), 0 0 0 10px rgba(126, 231, 135, .10); }
+    }
+    @keyframes signalPulseCritical {
+      0% { box-shadow: 0 0 0 0 rgba(248, 81, 73, .28), 0 0 0 10px rgba(248, 81, 73, .12); }
+      70% { box-shadow: 0 0 0 16px rgba(248, 81, 73, 0), 0 0 0 24px rgba(248, 81, 73, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(248, 81, 73, 0), 0 0 0 10px rgba(248, 81, 73, .12); }
+    }
+    @keyframes signalPulseUnknown {
+      0% { box-shadow: 0 0 0 0 rgba(139, 148, 158, .22), 0 0 0 10px rgba(139, 148, 158, .10); }
+      70% { box-shadow: 0 0 0 16px rgba(139, 148, 158, 0), 0 0 0 24px rgba(139, 148, 158, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(139, 148, 158, 0), 0 0 0 10px rgba(139, 148, 158, .10); }
+    }
+    .verdict-title { color: var(--text); font-size: 19px; font-weight: 720; letter-spacing: 0; }
+    .verdict-value { margin-top: 12px; font-size: 42px; line-height: 1.08; font-weight: 700; }
+    .verdict-detail { margin-top: 18px; color: #c9d1d9; font-size: 18px; line-height: 1.5; max-width: 560px; }
+    .verdict-runtime {
+      margin-top: 22px;
+      padding-top: 18px;
+      border-top: 1px solid var(--line);
+      max-width: 560px;
+    }
+    .verdict-runtime-label {
+      color: #9ea8b3;
+      font-size: 13px;
+      font-weight: 780;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+    .verdict-runtime-value {
+      margin-top: 8px;
+      color: var(--text);
+      font-size: 31px;
+      line-height: 1.08;
+      font-weight: 800;
+      letter-spacing: 0;
+    }
+    .verdict.normal .verdict-runtime-value { color: var(--normal); }
+    .verdict.elevated .verdict-runtime-value { color: var(--elevated); }
+    .verdict.high .verdict-runtime-value,
+    .verdict.critical .verdict-runtime-value { color: var(--critical); }
+    .verdict-runtime-detail {
+      margin-top: 7px;
+      color: #aeb8c4;
+      font-size: 15px;
+      line-height: 1.45;
+    }
+    .fact-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      background: var(--panel);
+    }
+    .fact-row {
+      display: grid;
+      grid-template-columns: 150px minmax(180px, 260px) minmax(0, 1fr);
+      gap: 18px;
+      align-items: baseline;
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--line);
+    }
+    .fact-row:last-child { border-bottom: 0; }
+    .fact-row.normal .fact-value { color: var(--normal); }
+    .fact-row.info .fact-value { color: var(--info); }
+    .fact-row.elevated .fact-value { color: var(--elevated); }
+    .fact-row.high .fact-value, .fact-row.critical .fact-value { color: var(--critical); }
+    .fact-key {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      color: #d7e0ea;
+      font-size: 17px;
+      font-weight: 720;
+      letter-spacing: 0;
+    }
+    .fact-help {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 19px;
+      height: 19px;
+      border-radius: 50%;
+      border: 1px solid var(--strong-line);
+      background: #0b0d10;
+      color: #c9d1d9;
+      font-size: 12px;
+      font-weight: 820;
+      line-height: 1;
+      cursor: help;
+      flex: 0 0 auto;
+    }
+    .fact-help::after {
+      content: attr(data-tooltip);
+      position: absolute;
+      z-index: 12;
+      left: 0;
+      top: 28px;
+      width: min(360px, 76vw);
+      padding: 10px 11px;
+      border: 1px solid var(--strong-line);
+      background: #080a0d;
+      color: #d7e0ea;
+      font-size: 13px;
+      line-height: 1.5;
+      font-weight: 560;
+      box-shadow: 0 12px 28px rgba(0,0,0,.34);
+      opacity: 0;
+      transform: translateY(-4px);
+      pointer-events: none;
+      transition: opacity .12s ease, transform .12s ease;
+    }
+    .fact-help:hover::after,
+    .fact-help:focus::after {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .metric-label { color: #aebbc8; font-size: 14px; font-weight: 700; letter-spacing: 0; }
+    .fact-value { color: var(--text); font-size: 21px; font-weight: 700; line-height: 1.32; }
+    .fact-detail { color: #aebbc8; font-size: 16px; line-height: 1.48; }
+    .fact-row.process-fact {
+      grid-template-columns: 150px minmax(320px, 560px) minmax(0, 1fr);
+      align-items: start;
+    }
+    .process-fact .process-share-list {
+      grid-column: 2 / 4;
+      max-width: 560px;
+    }
+    .process-share-list {
+      display: grid;
+      gap: 8px;
+      width: 100%;
+    }
+    .process-share-row {
+      display: grid;
+      grid-template-columns: minmax(96px, 1fr) 48px 86px;
+      gap: 10px;
+      align-items: center;
+      min-height: 24px;
+    }
+    .process-name-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .process-name {
+      color: var(--text);
+      font-size: 16px;
+      font-weight: 730;
+      line-height: 1.25;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .process-help {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      border: 1px solid var(--strong-line);
+      background: #0b0d10;
+      color: #c9d1d9;
+      font-size: 11px;
+      font-weight: 820;
+      line-height: 1;
+      cursor: help;
+      flex: 0 0 auto;
+    }
+    .process-help::after {
+      content: attr(data-tooltip);
+      position: absolute;
+      z-index: 12;
+      left: 0;
+      top: 25px;
+      width: max-content;
+      max-width: min(320px, 72vw);
+      padding: 8px 10px;
+      border: 1px solid var(--strong-line);
+      background: #080a0d;
+      color: #d7e0ea;
+      font-size: 13px;
+      line-height: 1.45;
+      font-weight: 560;
+      box-shadow: 0 12px 28px rgba(0,0,0,.34);
+      opacity: 0;
+      transform: translateY(-4px);
+      pointer-events: none;
+      transition: opacity .12s ease, transform .12s ease;
+    }
+    .process-help:hover::after,
+    .process-help:focus::after {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .process-percent {
+      color: var(--info);
+      font-size: 16px;
+      font-weight: 780;
+      line-height: 1.25;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    .process-bar {
+      display: block;
+      height: 7px;
+      background: rgba(88, 166, 255, .16);
+      border: 1px solid rgba(88, 166, 255, .22);
+    }
+    .process-bar i {
+      display: block;
+      height: 100%;
+      background: var(--info);
+    }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 1px;
+      background: var(--line);
+      border: 1px solid var(--line);
+    }
+    .metric, .chart-card, .table-card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      box-shadow: var(--shadow);
+      border-radius: 0;
+    }
+    .metric { padding: 18px; min-height: 112px; border: 0; }
+    .metric-value { font-size: 28px; font-weight: 690; margin-top: 12px; line-height: 1.15; }
+    .metric-sub { color: var(--muted); font-size: 15px; margin-top: 7px; }
+    .coverage-panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      padding: 20px 22px;
+      margin-top: 20px;
+    }
+    .measurement-panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      padding: 22px;
+      margin-top: 20px;
+    }
+    .measurement-title {
+      color: var(--text);
+      font-size: 24px;
+      font-weight: 760;
+      line-height: 1.25;
+      letter-spacing: 0;
+      margin-bottom: 18px;
+    }
+    .measurement-body {
+      display: grid;
+      grid-template-columns: 210px minmax(0, 1fr);
+      gap: 24px;
+      align-items: center;
+    }
+    .measurement-donut-wrap {
+      position: relative;
+      width: 184px;
+      height: 184px;
+      display: grid;
+      place-items: center;
+    }
+    .measurement-donut {
+      width: 184px;
+      height: 184px;
+      display: block;
+      overflow: visible;
+    }
+    .donut-track,
+    .donut-segment {
+      fill: none;
+      stroke-width: 18;
+      transform: rotate(-90deg);
+      transform-origin: 60px 60px;
+    }
+    .donut-track { stroke: #171c24; }
+    .donut-segment { stroke-linecap: butt; }
+    .donut-battery { stroke: var(--info); }
+    .donut-ac { stroke: var(--normal); }
+    .donut-unknown { stroke: var(--unknown); }
+    .donut-center {
+      position: absolute;
+      inset: 48px;
+      border-radius: 50%;
+      background: var(--panel);
+      display: grid;
+      place-items: center;
+      align-content: center;
+      border: 1px solid var(--line);
+    }
+    .donut-center strong {
+      color: var(--text);
+      font-size: 28px;
+      line-height: 1.08;
+      font-weight: 760;
+      font-variant-numeric: tabular-nums;
+    }
+    .donut-center span {
+      color: #aebbc8;
+      font-size: 14px;
+      font-weight: 680;
+      margin-top: 5px;
+    }
+    .measure-legend {
+      display: grid;
+      gap: 1px;
+      background: var(--line);
+      border: 1px solid var(--line);
+    }
+    .measure-legend-row {
+      display: grid;
+      grid-template-columns: 12px minmax(120px, 1fr) 92px 52px;
+      gap: 12px;
+      align-items: center;
+      background: var(--panel-2);
+      padding: 14px 16px;
+    }
+    .measure-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--unknown);
+    }
+    .measure-dot-battery { background: var(--info); }
+    .measure-dot-ac { background: var(--normal); }
+    .measure-dot-unknown { background: var(--unknown); }
+    .measure-name {
+      color: #d7e0ea;
+      font-size: 17px;
+      line-height: 1.3;
+      font-weight: 720;
+    }
+    .measure-legend-row strong,
+    .measure-legend-row em {
+      color: var(--text);
+      font-size: 17px;
+      line-height: 1.25;
+      font-weight: 740;
+      font-style: normal;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    .measure-legend-row em {
+      color: #aebbc8;
+      font-weight: 680;
+    }
+    .measure-legend-row small {
+      grid-column: 2 / 5;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.4;
+      margin-top: -4px;
+    }
+    .measure-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1px;
+      background: var(--line);
+      border: 1px solid var(--line);
+    }
+    .measure-item {
+      background: var(--panel-2);
+      padding: 16px;
+      min-height: 104px;
+    }
+    .measure-label {
+      color: #aebbc8;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .measure-value {
+      color: var(--text);
+      font-size: 25px;
+      line-height: 1.15;
+      font-weight: 700;
+      margin-top: 10px;
+    }
+    .measure-detail {
+      color: var(--muted);
+      font-size: 15px;
+      margin-top: 8px;
+      line-height: 1.45;
+    }
+    .coverage-label {
+      color: var(--muted);
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: .07em;
+      margin-bottom: 10px;
+    }
+    .coverage-value {
+      color: var(--text);
+      font-size: 24px;
+      font-weight: 700;
+      line-height: 1.25;
+    }
+    .coverage-detail {
+      color: #aebbc8;
+      font-size: 16px;
+      line-height: 1.5;
+      margin-top: 8px;
+    }
+    .mode-panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      padding: 22px;
+      margin-top: 20px;
+      box-shadow: var(--shadow);
+    }
+    .mode-panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 24px;
+      margin-bottom: 18px;
+    }
+    .mode-panel-title {
+      color: var(--text);
+      font-size: 24px;
+      font-weight: 760;
+      line-height: 1.25;
+      letter-spacing: 0;
+    }
+    .mode-panel-description {
+      color: #aebbc8;
+      font-size: 16px;
+      line-height: 1.5;
+      margin-top: 7px;
+      max-width: 760px;
+    }
+    .mode-source-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 12px;
+      color: #aebbc8;
+      font-size: 14px;
+      font-weight: 650;
+    }
+    .mode-source-legend > span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .source-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 20px;
+      border: 1px solid currentColor;
+      font-size: 11px;
+      line-height: 1;
+      font-weight: 820;
+      letter-spacing: 0;
+      flex: 0 0 auto;
+    }
+    .source-samsung {
+      color: #2189ff;
+      background: rgba(33, 137, 255, .12);
+    }
+    .source-windows {
+      color: #7cc7ff;
+      background: rgba(124, 199, 255, .10);
+    }
+    .source-tag {
+      color: #b7a7ff;
+      background: rgba(183, 167, 255, .12);
+    }
+    .mode-panel-summary {
+      color: #d7e0ea;
+      border: 1px solid var(--line);
+      background: var(--panel-soft);
+      padding: 10px 12px;
+      font-size: 15px;
+      line-height: 1.35;
+      font-weight: 650;
+      min-width: 220px;
+      text-align: right;
+    }
+    .mode-observed-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 1px;
+      background: var(--line);
+      border: 1px solid var(--line);
+    }
+    .mode-matrix {
+      display: grid;
+      grid-template-columns: minmax(132px, .6fr) repeat(var(--mode-cols), minmax(190px, 1fr));
+      gap: 1px;
+      background: var(--line);
+      border: 1px solid var(--line);
+    }
+    .mode-corner,
+    .mode-column-head,
+    .mode-row-head,
+    .mode-card {
+      background: var(--panel-2);
+      padding: 15px 16px;
+    }
+    .mode-corner,
+    .mode-column-head {
+      color: #cbd5e1;
+      background: var(--panel-soft);
+      font-size: 15px;
+      font-weight: 720;
+    }
+    .mode-row-head {
+      color: var(--text);
+      font-size: 17px;
+      font-weight: 760;
+      display: flex;
+      align-items: center;
+      min-height: 132px;
+    }
+    .mode-card {
+      min-height: 132px;
+      position: relative;
+    }
+    .mode-card-title {
+      display: grid;
+      gap: 7px;
+      margin-bottom: 14px;
+    }
+    .mode-source-line {
+      display: grid;
+      grid-template-columns: 20px minmax(0, 1fr);
+      align-items: center;
+      gap: 8px;
+    }
+    .mode-card-title strong {
+      color: var(--text);
+      font-size: 17px;
+      line-height: 1.25;
+      font-weight: 740;
+    }
+    .mode-source-line > span:not(.source-badge):not(.control-help) {
+      color: #aebbc8;
+      font-size: 17px;
+      line-height: 1.25;
+      font-weight: 740;
+    }
+    .samsung-control strong { color: #dcecff; }
+    .tag-control strong { color: #e3dcff; }
+    .windows-control > span:not(.source-badge):not(.control-help) { color: #bdddf4; }
+    .mode-card-title .source-samsung { color: #2189ff; }
+    .mode-card-title .source-tag { color: #b7a7ff; }
+    .mode-card-title .source-windows { color: #7cc7ff; }
+    .control-help {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 1px solid var(--strong-line);
+      color: #c9d1d9;
+      background: #0b0d10;
+      font-size: 12px;
+      font-weight: 820;
+      cursor: help;
+      outline: none;
+    }
+    .control-help::after {
+      content: attr(data-tooltip);
+      position: absolute;
+      z-index: 10;
+      right: 0;
+      top: 28px;
+      width: min(360px, 72vw);
+      padding: 11px 12px;
+      border: 1px solid var(--strong-line);
+      background: #080a0d;
+      color: #d7e0ea;
+      font-size: 13px;
+      line-height: 1.5;
+      font-weight: 560;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, .34);
+      opacity: 0;
+      transform: translateY(-4px);
+      pointer-events: none;
+      transition: opacity .12s ease, transform .12s ease;
+    }
+    .control-help:hover::after,
+    .control-help:focus::after {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .mode-legend-help {
+      width: 18px;
+      height: 18px;
+      font-size: 11px;
+      margin-left: 2px;
+    }
+    .mode-legend-help::after {
+      left: 0;
+      right: auto;
+    }
+    .mode-source-legend > span:last-child .mode-legend-help::after {
+      left: auto;
+      right: 0;
+    }
+    .mode-card.missing {
+      background: #0e1218;
+      color: var(--muted);
+    }
+    .mode-mobile-label {
+      display: none;
+      color: #cbd5e1;
+      font-size: 15px;
+      font-weight: 720;
+      margin-bottom: 10px;
+    }
+    .mode-card-state {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: #d7e0ea;
+      font-size: 16px;
+      line-height: 1.3;
+      font-weight: 760;
+    }
+    .mode-card.normal .mode-card-state { color: var(--normal); }
+    .mode-card.elevated .mode-card-state { color: var(--elevated); }
+    .mode-card.high .mode-card-state,
+    .mode-card.critical .mode-card-state { color: var(--critical); }
+    .mode-state-dot {
+      position: relative;
+      width: 11px;
+      height: 11px;
+      background: currentColor;
+      border-radius: 50%;
+      box-shadow: 0 0 0 5px color-mix(in srgb, currentColor 13%, transparent);
+      flex: 0 0 auto;
+    }
+    .mode-state-dot::after {
+      content: "";
+      position: absolute;
+      inset: -7px;
+      border: 1px solid currentColor;
+      border-radius: 50%;
+      opacity: .45;
+      animation: modeStatePulse 2.2s ease-out infinite;
+    }
+    @keyframes modeStatePulse {
+      0% { transform: scale(.55); opacity: .5; }
+      72% { transform: scale(1.75); opacity: 0; }
+      100% { transform: scale(1.75); opacity: 0; }
+    }
+    .mode-card-main {
+      margin-top: 16px;
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+    .mode-card-main strong {
+      color: var(--text);
+      font-size: 26px;
+      line-height: 1.1;
+      font-weight: 760;
+    }
+    .mode-card-main span {
+      color: #aebbc8;
+      font-size: 15px;
+      font-weight: 650;
+    }
+    .mode-card-lines {
+      display: grid;
+      gap: 7px;
+      margin-top: 13px;
+      color: #aebbc8;
+      font-size: 15px;
+      line-height: 1.35;
+    }
+    .mode-card-lines div {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .mode-card-lines b {
+      color: #d7e0ea;
+      font-weight: 720;
+      white-space: nowrap;
+    }
+    .mode-card-empty {
+      color: #8b949e;
+      font-size: 15px;
+      line-height: 1.45;
+      margin-top: 14px;
+      max-width: 240px;
+    }
+    .mode-missing-details {
+      margin-top: 12px;
+      border: 1px solid var(--line);
+      background: var(--panel-2);
+    }
+    .mode-missing-details summary {
+      list-style: none;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 14px;
+      color: #aebbc8;
+      font-size: 15px;
+      font-weight: 650;
+    }
+    .mode-missing-details summary::-webkit-details-marker { display: none; }
+    .mode-missing-details summary::before {
+      content: '+';
+      color: var(--muted);
+      font-size: 16px;
+      line-height: 1;
+      margin-right: 2px;
+    }
+    .mode-missing-details[open] summary::before { content: '-'; }
+    .mode-missing-details summary span { margin-right: auto; }
+    .mode-missing-details summary strong {
+      color: #d7e0ea;
+      font-size: 15px;
+      font-weight: 720;
+    }
+    .mode-missing-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      border-top: 1px solid var(--line);
+      padding: 12px 14px 14px;
+    }
+    .mode-missing-list > span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: #8b949e;
+      border: 1px solid var(--line);
+      padding: 5px 8px;
+      font-size: 13px;
+      line-height: 1.25;
+      background: #0b0d10;
+    }
+    .mode-missing-list .source-badge {
+      width: 17px;
+      height: 17px;
+      font-size: 10px;
+    }
+    .chip-separator {
+      width: 1px;
+      height: 14px;
+      background: var(--line);
+      margin: 0 2px;
+    }
+    .chart-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+    .chart-card { padding: 20px; overflow: hidden; }
+    .chart-card-wide { grid-column: 1 / -1; }
+    .chart-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    .chart-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin: -4px 0 12px;
+      color: #aebbc8;
+      font-size: 15px;
+      font-weight: 620;
+    }
+    .chart-legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .legend-dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--unknown);
+    }
+    .legend-band {
+      display: inline-block;
+      width: 18px;
+      height: 10px;
+      background: var(--unknown);
+      border: 1px solid rgba(201, 209, 217, .22);
+    }
+    .legend-line {
+      display: inline-block;
+      width: 20px;
+      height: 0;
+      border-top: 2px dashed #58a6ff;
+    }
+    .legend-dot.normal { background: var(--normal); }
+    .legend-dot.elevated { background: var(--elevated); }
+    .legend-dot.critical { background: var(--critical); }
+    .legend-band.ac { background: rgba(88, 166, 255, .18); }
+    .legend-band.expected { background: rgba(139, 148, 158, .18); }
+    .chart-stat {
+      color: #c9d1d9;
+      font-size: 16px;
+      font-weight: 620;
+      white-space: nowrap;
+    }
+    .chart { width: 100%; height: auto; display: block; }
+    .ac-zone { fill: rgba(88, 166, 255, .09); }
+    .zone-label {
+      fill: #aebbc8;
+      font-size: 15px;
+      font-weight: 700;
+      text-anchor: middle;
+    }
+    .expected-zone { fill: rgba(139, 148, 158, .12); }
+    .charge-line {
+      stroke: #58a6ff;
+      stroke-width: 3;
+      stroke-linecap: round;
+      stroke-dasharray: 6 5;
+    }
+    .charge-marker {
+      fill: #58a6ff;
+      stroke: var(--bg);
+      stroke-width: 1.5;
+    }
+    .grid-line { stroke: rgba(139, 148, 158, .18); stroke-width: 1; }
+    .zero-line { stroke: rgba(201, 209, 217, .42); stroke-width: 1.2; }
+    .axis { stroke: var(--strong-line); stroke-width: 1; }
+    .tick, .axis-label, .bar-label, .bar-value { fill: var(--muted); font-size: 16px; }
+    .ytick, .bar-value { fill: var(--text); font-weight: 650; }
+    .tick.start { text-anchor: start; }
+    .tick.end { text-anchor: end; }
+    .axis-label { writing-mode: tb; glyph-orientation-vertical: 0; }
+    .bar-label { text-anchor: end; }
+    .bar-value { font-size: 17px; }
+    .empty {
+      background: var(--panel-2);
+      border: 1px dashed var(--strong-line);
+      color: var(--muted);
+      border-radius: 0;
+      padding: 22px;
+      font-size: 16px;
+    }
+    .table-card { padding: 18px; margin-bottom: 18px; }
+    .table-details { padding: 0; }
+    .table-summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      cursor: pointer;
+      list-style: none;
+      padding: 18px 20px;
+      border-bottom: 1px solid transparent;
+    }
+    .table-summary::-webkit-details-marker { display: none; }
+    .table-summary::after {
+      content: "열기";
+      color: #c9d1d9;
+      border: 1px solid var(--strong-line);
+      padding: 5px 10px;
+      font-size: 14px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .table-details[open] .table-summary { border-bottom-color: var(--line); }
+    .table-details[open] .table-summary::after { content: "접기"; }
+    .table-summary strong {
+      display: block;
+      color: var(--text);
+      font-size: 19px;
+      line-height: 1.3;
+      font-weight: 700;
+    }
+    .table-subtitle {
+      color: var(--muted);
+      font-size: 15px;
+      margin-top: 6px;
+      line-height: 1.45;
+    }
+    .table-details .table-wrap { padding: 0 18px 18px; }
+    .table-wrap { overflow-x: auto; }
+    .time-detail summary {
+      cursor: pointer;
+      color: #d7e0ea;
+      font-weight: 700;
+      list-style: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .time-detail summary::-webkit-details-marker { display: none; }
+    .time-detail summary::after {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-right: 1px solid var(--muted);
+      border-bottom: 1px solid var(--muted);
+      transform: rotate(45deg);
+      margin-top: -3px;
+    }
+    .time-detail[open] summary::after {
+      transform: rotate(225deg);
+      margin-top: 3px;
+    }
+    .time-detail div {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    .time-detail span {
+      display: block;
+      white-space: nowrap;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 15px; }
+    th, td { text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { color: #cbd5e1; background: var(--panel-soft); font-weight: 650; white-space: nowrap; }
+    td { color: #d7e0ea; }
+    tr:hover td { background: rgba(148, 163, 184, 0.06); }
+    footer {
+      color: var(--muted);
+      border-top: 1px solid var(--line);
+      padding-top: 16px;
+      margin-top: 24px;
+      font-size: 14px;
+    }
+    @media (max-width: 900px) {
+      main { width: min(100% - 28px, 1180px); }
+      .header-top { display: block; }
+      .header-device { justify-content: flex-start; margin-top: 18px; min-width: 0; }
+      .language-toggle { top: 18px; right: 0; }
+      .model-block { max-width: none; margin-top: 18px; }
+      .diagnosis { grid-template-columns: 1fr; }
+      .fact-row { grid-template-columns: 140px minmax(160px, 220px) minmax(0, 1fr); }
+      .fact-row.process-fact { grid-template-columns: 140px minmax(280px, 520px) minmax(0, 1fr); }
+      .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .mode-panel-head { display: block; }
+      .mode-panel-summary { text-align: left; margin-top: 14px; min-width: 0; }
+      .mode-matrix { grid-template-columns: 1fr; gap: 10px; background: transparent; border: 0; }
+      .mode-corner, .mode-column-head { display: none; }
+      .mode-row-head { min-height: auto; border: 1px solid var(--line); background: var(--panel-soft); }
+      .mode-card { border: 1px solid var(--line); }
+      .mode-mobile-label { display: block; }
+      .measurement-body { grid-template-columns: 1fr; }
+      .measurement-donut-wrap { margin: 0 auto; }
+      .measure-grid { grid-template-columns: 1fr; }
+      .chart-grid { grid-template-columns: 1fr; }
+      .chart-head { display: block; }
+      .chart-stat { margin-top: 6px; white-space: normal; }
+    }
+    @media (max-width: 520px) {
+      .metrics { grid-template-columns: 1fr; }
+      .model-item { grid-template-columns: 1fr; gap: 5px; }
+      .fact-row { grid-template-columns: 1fr; gap: 6px; }
+      .fact-row.process-fact { grid-template-columns: 1fr; }
+      .process-fact .process-share-list { grid-column: auto; max-width: none; }
+      .process-share-row { grid-template-columns: minmax(90px, 1fr) 48px 74px; }
+      .measurement-panel { padding: 18px; }
+      .measurement-title { font-size: 22px; }
+      .measurement-donut-wrap,
+      .measurement-donut { width: 164px; height: 164px; }
+      .donut-center { inset: 43px; }
+      .donut-center strong { font-size: 25px; }
+      .measure-legend-row { grid-template-columns: 12px minmax(0, 1fr) 74px 46px; gap: 9px; padding: 13px; }
+      .measure-legend-row small { grid-column: 2 / 5; }
+      .verdict-signal { grid-template-columns: 1fr; gap: 18px; }
+      .signal-dot { margin-left: 2px; }
+      h1 { font-size: 27px; }
+      .period-value { font-size: 20px; }
+      .duration-inline { display: block; margin-top: 4px; font-size: 16px; }
+      .verdict-value { font-size: 34px; }
+      .metric-value { font-size: 25px; }
+    }
+    @media print {
+      :root {
+        --bg: #fff;
+        --panel: #fff;
+        --panel-2: #fff;
+        --panel-soft: #f1f5f9;
+        --text: #0f172a;
+        --muted: #475569;
+        --line: #cbd5e1;
+        --strong-line: #94a3b8;
+      }
+      body { background: #fff; }
+      main { width: 100%; padding: 0; }
+      .metric, .chart-card, .table-card, .mode-panel { box-shadow: none; break-inside: avoid; }
+      .chart-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #16130f;
+      --paper: #f3eddf;
+      --paper-raised: #f8f2e6;
+      --paper-muted: #e8dfce;
+      --panel: transparent;
+      --panel-2: #f8f2e6;
+      --panel-soft: #e8dfce;
+      --text: #181715;
+      --muted: #685f55;
+      --line: #d1c5b4;
+      --strong-line: #1c1a17;
+      --normal: #18713b;
+      --info: #1d5f8f;
+      --elevated: #a56000;
+      --critical: #b3261e;
+      --unknown: #6f6b64;
+      --shadow: none;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Malgun Gothic", "Segoe UI Variable", "Segoe UI", Arial, sans-serif;
+      font-size: 16px;
+      line-height: 1.56;
+    }
+
+    main {
+      width: min(1320px, calc(100% - 48px));
+      margin: 34px auto;
+      padding: 88px min(64px, 5vw) 72px;
+      background: var(--paper);
+      color: var(--text);
+      border: 1px solid #2c271f;
+    }
+
+    .language-toggle {
+      top: 22px;
+      right: min(64px, 5vw);
+      border-color: #2c271f;
+      background: #171717;
+      color: #f8f2e6;
+      box-shadow: 0 16px 36px rgba(22, 19, 15, .18);
+    }
+
+    .language-toggle:hover,
+    .language-toggle:focus-visible {
+      border-color: #171717;
+      background: #2a2620;
+    }
+
+    .lang-dot {
+      background: #f8f2e6;
+    }
+
+    .lang-current {
+      color: #f8f2e6;
+    }
+
+    .lang-next {
+      color: #bdb3a5;
+    }
+
+    header {
+      padding: 0 0 28px;
+      border-bottom: 3px solid var(--strong-line);
+      margin-bottom: 34px;
+    }
+
+    .header-top {
+      align-items: flex-start;
+      gap: 42px;
+    }
+
+    .report-kicker {
+      color: #5e574f;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      margin-bottom: 14px;
+    }
+
+    h1 {
+      color: var(--text);
+      font-size: clamp(45px, 6.2vw, 82px);
+      line-height: .94;
+      font-weight: 860;
+      letter-spacing: 0;
+    }
+
+    h2 {
+      margin: 50px 0 16px;
+      padding-top: 16px;
+      border-top: 2px solid var(--strong-line);
+      color: var(--text);
+      font-size: 22px;
+      line-height: 1.2;
+      font-weight: 830;
+      text-transform: none;
+      letter-spacing: 0;
+    }
+
+    h3 {
+      color: var(--text);
+      font-size: 22px;
+      font-weight: 800;
+    }
+
+    .header-label {
+      color: #5e574f;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: .09em;
+    }
+
+    .period-block {
+      display: grid;
+      grid-template-columns: 128px minmax(0, 1fr);
+      gap: 18px;
+      align-items: baseline;
+      margin-top: 30px;
+      padding-top: 18px;
+      border-top: 1px solid var(--line);
+    }
+
+    .period-value {
+      color: var(--text);
+      font-size: 22px;
+      font-weight: 780;
+    }
+
+    .duration-inline {
+      color: #6f675d;
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .model-block {
+      min-width: min(520px, 100%);
+      max-width: 560px;
+      display: grid;
+      gap: 0;
+      background: transparent;
+      border: 0;
+    }
+
+    .model-item {
+      grid-template-columns: 104px minmax(0, 1fr);
+      background: transparent;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .model-item:first-child {
+      border-top: 1px solid var(--line);
+    }
+
+    .model-item-primary {
+      background: transparent;
+    }
+
+    .model-item-label {
+      color: #6f675d;
+      font-size: 14px;
+      font-weight: 780;
+    }
+
+    .model-item-value {
+      color: var(--text);
+      font-size: 19px;
+      font-weight: 790;
+    }
+
+    .model-item-detail {
+      color: #423d37;
+      font-size: 16px;
+      font-weight: 680;
+    }
+
+    .diagnosis {
+      grid-template-columns: minmax(310px, .88fr) minmax(0, 1.45fr);
+      gap: 0;
+      background: transparent;
+      border: 0;
+      border-top: 3px solid var(--strong-line);
+      border-bottom: 1px solid var(--strong-line);
+      margin-bottom: 34px;
+    }
+
+    .verdict {
+      background: transparent;
+      min-height: 250px;
+      padding: 30px 34px 30px 0;
+      border-right: 1px solid var(--strong-line);
+    }
+
+    .verdict-signal {
+      grid-template-columns: 52px minmax(0, 1fr);
+      gap: 22px;
+      align-items: start;
+    }
+
+    .signal-dot {
+      width: 32px;
+      height: 32px;
+      margin-top: 10px;
+      border: 2px solid rgba(24, 23, 21, .35);
+      box-shadow: none;
+    }
+
+    .verdict-title {
+      color: #625a51;
+      font-size: 15px;
+      font-weight: 850;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    .verdict-value {
+      color: var(--text);
+      margin-top: 18px;
+      font-size: clamp(42px, 4.9vw, 68px);
+      line-height: .98;
+      font-weight: 870;
+      letter-spacing: 0;
+    }
+
+    .verdict.normal .verdict-value { color: var(--normal); }
+    .verdict.elevated .verdict-value { color: var(--elevated); }
+    .verdict.high .verdict-value,
+    .verdict.critical .verdict-value { color: var(--critical); }
+
+    .verdict-detail {
+      color: #38332d;
+      margin-top: 20px;
+      font-size: 19px;
+      line-height: 1.58;
+      max-width: 560px;
+    }
+
+    .verdict-runtime {
+      margin-top: 28px;
+      padding-top: 22px;
+      border-top: 1px solid var(--strong-line);
+      max-width: 560px;
+    }
+
+    .verdict-runtime-label {
+      color: #625a51;
+      font-size: 14px;
+      font-weight: 850;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    .verdict-runtime-value {
+      color: var(--text);
+      margin-top: 10px;
+      font-size: clamp(30px, 3.3vw, 44px);
+      line-height: 1.04;
+      font-weight: 850;
+      letter-spacing: 0;
+    }
+
+    .verdict.normal .verdict-runtime-value { color: var(--normal); }
+    .verdict.elevated .verdict-runtime-value { color: var(--elevated); }
+    .verdict.high .verdict-runtime-value,
+    .verdict.critical .verdict-runtime-value { color: var(--critical); }
+
+    .verdict-runtime-detail {
+      color: #4b453e;
+      margin-top: 9px;
+      font-size: 16px;
+      line-height: 1.48;
+      font-weight: 610;
+    }
+
+    .fact-grid {
+      background: transparent;
+    }
+
+    .fact-row {
+      grid-template-columns: 148px minmax(160px, 230px) minmax(0, 1fr);
+      gap: 20px;
+      padding: 18px 0 18px 28px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .fact-row:last-child {
+      border-bottom: 0;
+    }
+
+    .fact-key {
+      color: #332f2a;
+      font-size: 17px;
+      font-weight: 820;
+    }
+
+    .fact-value {
+      color: var(--text);
+      font-size: 22px;
+      font-weight: 830;
+    }
+
+    .fact-row.normal .fact-value { color: var(--normal); }
+    .fact-row.info .fact-value { color: var(--info); }
+    .fact-row.elevated .fact-value { color: var(--elevated); }
+    .fact-row.high .fact-value,
+    .fact-row.critical .fact-value { color: var(--critical); }
+
+    .fact-detail {
+      color: #625a51;
+      font-size: 16px;
+      line-height: 1.52;
+    }
+
+    .fact-help,
+    .process-help,
+    .control-help {
+      background: transparent;
+      border-color: #8d8071;
+      color: #4f473f;
+    }
+
+    .fact-help::after,
+    .process-help::after,
+    .control-help::after {
+      background: #17130f;
+      border-color: #17130f;
+      color: #f5efe3;
+      box-shadow: none;
+    }
+
+    .process-share-row {
+      grid-template-columns: minmax(130px, 1fr) 48px 96px;
+    }
+
+    .process-name {
+      color: var(--text);
+      font-size: 16px;
+      font-weight: 760;
+    }
+
+    .process-percent {
+      color: var(--info);
+      font-weight: 850;
+    }
+
+    .process-bar {
+      height: 6px;
+      background: #ded3c2;
+      border: 0;
+    }
+
+    .process-bar i {
+      background: var(--info);
+    }
+
+    .metrics {
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 0;
+      background: transparent;
+      border: 0;
+      border-top: 1px solid var(--strong-line);
+      border-bottom: 1px solid var(--strong-line);
+      margin-bottom: 36px;
+    }
+
+    .metric {
+      background: transparent;
+      border: 0;
+      border-right: 1px solid var(--line);
+      min-height: 118px;
+      padding: 17px 16px;
+    }
+
+    .metric:last-child {
+      border-right: 0;
+    }
+
+    .metric-label {
+      color: #625a51;
+      font-size: 13px;
+      font-weight: 820;
+    }
+
+    .metric-value {
+      color: var(--text);
+      font-size: 30px;
+      font-weight: 850;
+      margin-top: 13px;
+      letter-spacing: 0;
+    }
+
+    .metric-sub {
+      color: #6f675d;
+      font-size: 14px;
+      line-height: 1.4;
+    }
+
+    .measurement-panel,
+    .mode-panel,
+    .chart-card,
+    .table-card {
+      background: transparent;
+      border: 0;
+      border-top: 2px solid var(--strong-line);
+      border-radius: 0;
+      box-shadow: none;
+    }
+
+    .measurement-panel,
+    .mode-panel {
+      padding: 22px 0 28px;
+      margin-top: 38px;
+    }
+
+    .measurement-title,
+    .mode-panel-title {
+      color: var(--text);
+      font-size: 25px;
+      font-weight: 850;
+    }
+
+    .measurement-description {
+      color: #625a51;
+      font-size: 16px;
+      line-height: 1.5;
+      margin: -6px 0 18px;
+      max-width: 780px;
+    }
+
+    .measurement-body {
+      grid-template-columns: 210px minmax(0, 1fr);
+      gap: 34px;
+    }
+
+    .donut-track { stroke: #ded3c2; }
+    .donut-battery { stroke: var(--info); }
+    .donut-ac { stroke: var(--normal); }
+    .donut-unknown { stroke: var(--unknown); }
+
+    .donut-center {
+      background: var(--paper);
+      border: 1px solid var(--line);
+    }
+
+    .donut-center strong {
+      color: var(--text);
+    }
+
+    .donut-center span,
+    .measure-legend-row em,
+    .measure-legend-row small,
+    .mode-panel-description,
+    .mode-source-legend,
+    .mode-card-lines,
+    .mode-card-main span,
+    .mode-card-empty {
+      color: #625a51;
+    }
+
+    .measure-legend {
+      background: transparent;
+      border: 0;
+      border-top: 1px solid var(--line);
+    }
+
+    .measure-legend-row {
+      background: transparent;
+      border-bottom: 1px solid var(--line);
+      padding: 14px 0;
+    }
+
+    .measure-name,
+    .measure-legend-row strong {
+      color: var(--text);
+    }
+
+    .mode-panel-head {
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 18px;
+      margin-bottom: 0;
+    }
+
+    .mode-panel-summary {
+      background: transparent;
+      border: 0;
+      color: #332f2a;
+      font-size: 16px;
+      font-weight: 780;
+      padding: 0;
+    }
+
+    .source-badge {
+      background: transparent;
+      border-radius: 50%;
+    }
+
+    .source-samsung { color: #1d5f8f; }
+    .source-windows { color: #305f72; }
+    .source-tag { color: #6b4ea2; }
+
+    .mode-observed-grid,
+    .mode-matrix {
+      background: var(--line);
+      border: 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .mode-corner,
+    .mode-column-head,
+    .mode-row-head,
+    .mode-card {
+      background: var(--paper-raised);
+      color: var(--text);
+      border: 0;
+    }
+
+    .mode-corner,
+    .mode-column-head {
+      background: var(--paper-muted);
+      color: #332f2a;
+    }
+
+    .mode-row-head {
+      background: var(--paper-muted);
+      color: var(--text);
+    }
+
+    .mode-card.observed,
+    .mode-card.normal,
+    .mode-card.elevated,
+    .mode-card.high,
+    .mode-card.critical {
+      box-shadow: none;
+    }
+
+    .mode-card-title strong,
+    .mode-card-main strong,
+    .mode-card-lines b {
+      color: var(--text);
+    }
+
+    .mode-source-line > span:not(.source-badge):not(.control-help),
+    .windows-control > span:not(.source-badge):not(.control-help) {
+      color: #423d37;
+    }
+
+    .mode-state-dot {
+      box-shadow: none;
+    }
+
+    .mode-missing-details {
+      background: transparent;
+      border: 0;
+      border-top: 1px solid var(--line);
+    }
+
+    .mode-missing-details summary {
+      color: #625a51;
+      padding: 13px 0;
+    }
+
+    .mode-missing-details summary strong {
+      color: var(--text);
+    }
+
+    .mode-missing-list {
+      border-top: 1px solid var(--line);
+      padding: 12px 0 0;
+    }
+
+    .mode-missing-list > span {
+      background: transparent;
+      color: #6f675d;
+      border: 1px solid var(--line);
+    }
+
+    .chart-grid {
+      gap: 34px 28px;
+    }
+
+    .chart-card {
+      padding: 22px 0 26px;
+      overflow: visible;
+    }
+
+    .chart-head {
+      margin-bottom: 18px;
+    }
+
+    .chart-stat {
+      color: #5b534a;
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .chart-legend {
+      color: #5b534a;
+      font-size: 14px;
+      margin: -4px 0 14px;
+    }
+
+    .legend-band.expected { background: rgba(110, 98, 85, .18); border-color: rgba(110, 98, 85, .32); }
+    .legend-band.ac { background: rgba(29, 95, 143, .14); border-color: rgba(29, 95, 143, .28); }
+    .legend-dot.normal { background: var(--normal); }
+    .legend-dot.elevated { background: var(--elevated); }
+    .legend-dot.critical { background: var(--critical); }
+
+    .chart {
+      background: transparent;
+    }
+
+    .ac-zone { fill: rgba(29, 95, 143, .10); }
+    .expected-zone { fill: rgba(110, 98, 85, .14); }
+    .charge-line { stroke: var(--info); }
+    .charge-marker {
+      fill: var(--info);
+      stroke: var(--paper);
+    }
+    .grid-line { stroke: rgba(24, 23, 21, .16); }
+    .zero-line { stroke: rgba(24, 23, 21, .42); }
+    .axis { stroke: rgba(24, 23, 21, .72); }
+    .tick,
+    .axis-label,
+    .bar-label,
+    .bar-value {
+      fill: #5b534a;
+      font-size: 16px;
+    }
+    .ytick,
+    .bar-value {
+      fill: var(--text);
+      font-weight: 760;
+    }
+    .zone-label {
+      fill: #5b534a;
+      font-size: 14px;
+    }
+    .bar-label {
+      fill: #332f2a;
+      font-weight: 720;
+    }
+
+    .empty {
+      background: transparent;
+      border: 1px dashed #a99c8a;
+      color: #625a51;
+    }
+
+    .table-card {
+      padding: 0;
+      margin-bottom: 0;
+      border-top: 1px solid var(--line);
+    }
+
+    .table-summary {
+      padding: 18px 0;
+      border-bottom: 1px solid transparent;
+    }
+
+    .table-summary::after {
+      content: "펼치기";
+      color: #4f473f;
+      border: 0;
+      padding: 0;
+      font-size: 14px;
+      font-weight: 800;
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+
+    .table-details[open] .table-summary {
+      border-bottom-color: var(--line);
+    }
+
+    .table-details[open] .table-summary::after {
+      content: "접기";
+    }
+
+    .table-summary strong {
+      color: var(--text);
+      font-size: 20px;
+      font-weight: 830;
+    }
+
+    .table-subtitle {
+      color: #625a51;
+      font-size: 15px;
+    }
+
+    .table-details .table-wrap {
+      padding: 0 0 20px;
+    }
+
+    table {
+      font-size: 15px;
+    }
+
+    th,
+    td {
+      border-bottom: 1px solid var(--line);
+      padding: 12px 12px;
+    }
+
+    th {
+      background: var(--paper-muted);
+      color: #332f2a;
+      font-weight: 820;
+    }
+
+    td {
+      color: #332f2a;
+    }
+
+    tr:hover td {
+      background: rgba(29, 95, 143, .055);
+    }
+
+    .time-detail summary {
+      color: #332f2a;
+      font-weight: 800;
+    }
+
+    .time-detail div {
+      color: #625a51;
+    }
+
+    footer {
+      color: #625a51;
+      border-top: 2px solid var(--strong-line);
+      margin-top: 42px;
+      padding-top: 16px;
+    }
+
+    @media (max-width: 1000px) {
+      main {
+        width: min(100% - 28px, 1320px);
+        padding: 86px min(30px, 5vw) 52px;
+      }
+      .language-toggle {
+        top: 18px;
+        right: min(30px, 5vw);
+      }
+      .metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .metric {
+        border-bottom: 1px solid var(--line);
+      }
+      .fact-row,
+      .fact-row.process-fact {
+        padding-left: 0;
+      }
+    }
+
+    @media (max-width: 720px) {
+      main {
+        width: 100%;
+        margin: 0;
+        border: 0;
+      }
+      .period-block {
+        grid-template-columns: 1fr;
+        gap: 8px;
+      }
+      .diagnosis {
+        grid-template-columns: 1fr;
+      }
+      .verdict {
+        border-right: 0;
+        border-bottom: 1px solid var(--strong-line);
+        padding-right: 0;
+      }
+      .fact-row,
+      .fact-row.process-fact {
+        grid-template-columns: 1fr;
+      }
+      .metrics {
+        grid-template-columns: 1fr;
+      }
+      .metric {
+        border-right: 0;
+      }
+    }
+
+    html {
+      background: #e7e1d6;
+    }
+
+    *,
+    *::before,
+    *::after {
+      min-width: 0;
+    }
+
+    body {
+      background: #e7e1d6;
+      color: #141414;
+      overflow-x: hidden;
+      word-break: keep-all;
+      overflow-wrap: anywhere;
+      font-family: "SamsungOneKorean", "SamsungOneKoreanOTF", "Malgun Gothic", "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", Arial, sans-serif;
+    }
+
+    main {
+      width: min(1360px, calc(100% - 32px));
+      background: #f8f5ed;
+      border-color: #292622;
+    }
+
+    :root {
+      --bg: #e7e1d6;
+      --paper: #f8f5ed;
+      --paper-raised: #fcfaf5;
+      --paper-muted: #ebe5d9;
+      --text: #141414;
+      --muted: #5d6266;
+      --line: #d7d0c4;
+      --strong-line: #171717;
+      --normal: #0b7a4b;
+      --info: #1f5f88;
+      --elevated: #b36800;
+      --critical: #b42318;
+      --unknown: #6f7377;
+    }
+
+    h1 {
+      max-width: 780px;
+      font-size: clamp(38px, 5.2vw, 72px);
+      line-height: .97;
+      letter-spacing: 0;
+    }
+
+    h2 {
+      margin-top: 54px;
+      color: #141414;
+      font-size: clamp(22px, 2.2vw, 30px);
+      line-height: 1.18;
+    }
+
+    h3,
+    .measurement-title,
+    .mode-panel-title {
+      font-size: clamp(21px, 1.7vw, 26px);
+      line-height: 1.24;
+    }
+
+    .header-top {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(300px, 520px);
+      align-items: start;
+    }
+
+    .report-kicker,
+    .header-label {
+      color: #616263;
+    }
+
+    .period-value,
+    .model-item-value,
+    .model-item-detail,
+    .verdict-value,
+    .fact-value,
+    .metric-value,
+    .table-summary strong {
+      overflow-wrap: anywhere;
+    }
+
+    .period-value {
+      font-size: clamp(20px, 2vw, 26px);
+    }
+
+    .model-item {
+      grid-template-columns: 112px minmax(0, 1fr);
+    }
+
+    .diagnosis {
+      grid-template-columns: minmax(320px, .82fr) minmax(0, 1.58fr);
+    }
+
+    .verdict {
+      padding-right: 38px;
+    }
+
+    .verdict-value {
+      font-size: clamp(42px, 4.3vw, 62px);
+    }
+
+    .verdict-detail {
+      color: #3f3f3f;
+      font-size: clamp(17px, 1.35vw, 20px);
+    }
+
+    .fact-row {
+      grid-template-columns: minmax(124px, 148px) minmax(120px, 220px) minmax(0, 1fr);
+    }
+
+    .fact-key,
+    .fact-value {
+      color: #171717;
+    }
+
+    .fact-detail {
+      color: #595f63;
+    }
+
+    .process-share-row {
+      grid-template-columns: minmax(0, 1fr) 54px minmax(72px, 96px);
+    }
+
+    .metrics {
+      grid-template-columns: repeat(auto-fit, minmax(158px, 1fr));
+      margin-top: 8px;
+    }
+
+    .metric {
+      min-height: 116px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .metric-label,
+    .metric-sub,
+    .chart-stat,
+    .chart-legend,
+    .table-subtitle,
+    .measurement-description {
+      color: #5d6266;
+    }
+
+    .metric-value {
+      font-size: clamp(25px, 2.15vw, 34px);
+      line-height: 1.12;
+    }
+
+    .measurement-panel,
+    .mode-panel,
+    .chart-card,
+    .table-card {
+      border-top-color: #171717;
+    }
+
+    .chart-card {
+      overflow-x: auto;
+      scrollbar-gutter: stable;
+    }
+
+    .chart {
+      min-width: 760px;
+    }
+
+    .chart-card-wide .chart {
+      min-width: 920px;
+    }
+
+    .tick,
+    .axis-label,
+    .bar-label,
+    .bar-value,
+    .zone-label {
+      font-family: "SamsungOneKorean", "SamsungOneKoreanOTF", "Malgun Gothic", "Segoe UI Variable Text", "Segoe UI", Arial, sans-serif;
+    }
+
+    .bar-label {
+      font-size: 15px;
+    }
+
+    table {
+      border-collapse: separate;
+      border-spacing: 0;
+      table-layout: auto;
+    }
+
+    th {
+      background: #ebe5d9;
+      border-top: 1px solid #171717;
+      border-bottom: 2px solid #171717;
+      color: #171717;
+      font-size: 14px;
+      line-height: 1.35;
+    }
+
+    td {
+      color: #272727;
+      line-height: 1.48;
+    }
+
+    tbody tr:nth-child(even) td {
+      background: rgba(255, 255, 255, .38);
+    }
+
+    tr:hover td {
+      background: rgba(31, 95, 136, .07);
+    }
+
+    .table-summary {
+      align-items: flex-start;
+    }
+
+    .table-summary strong {
+      font-size: clamp(19px, 1.55vw, 23px);
+    }
+
+    .table-summary::after {
+      color: #171717;
+    }
+
+    @media (max-width: 1180px) {
+      main {
+        width: min(100% - 22px, 1360px);
+        padding: 86px min(34px, 4vw) 56px;
+      }
+      .language-toggle {
+        top: 18px;
+        right: min(34px, 4vw);
+      }
+
+      .header-top,
+      .diagnosis {
+        grid-template-columns: 1fr;
+      }
+
+      .model-block {
+        max-width: none;
+        margin-top: 22px;
+      }
+
+      .verdict {
+        border-right: 0;
+        border-bottom: 1px solid var(--strong-line);
+        padding-right: 0;
+      }
+
+      .fact-row,
+      .fact-row.process-fact {
+        padding-left: 0;
+      }
+    }
+
+    @media (max-width: 780px) {
+      main {
+        width: 100%;
+        margin: 0;
+        padding: 82px 18px 46px;
+        border: 0;
+      }
+      .language-toggle {
+        top: 18px;
+        right: 18px;
+      }
+
+      header {
+        margin-bottom: 26px;
+      }
+
+      .period-block,
+      .model-item,
+      .fact-row,
+      .fact-row.process-fact,
+      .measurement-body {
+        grid-template-columns: 1fr;
+      }
+
+      .verdict {
+        min-height: auto;
+        padding: 24px 0;
+      }
+
+      .verdict-signal {
+        grid-template-columns: 42px minmax(0, 1fr);
+        gap: 14px;
+      }
+
+      .signal-dot {
+        width: 26px;
+        height: 26px;
+      }
+
+      .fact-row {
+        gap: 7px;
+        padding: 15px 0;
+      }
+
+      .metrics {
+        grid-template-columns: 1fr;
+      }
+
+      .metric {
+        min-height: auto;
+        border-right: 0;
+        padding: 16px 0;
+      }
+
+      .chart-card {
+        padding-bottom: 22px;
+      }
+
+      .chart-head {
+        display: block;
+      }
+
+      .chart-stat {
+        margin-top: 7px;
+        white-space: normal;
+      }
+
+      .chart {
+        min-width: 700px;
+      }
+
+      .chart-card-wide .chart {
+        min-width: 820px;
+      }
+
+      .table-wrap {
+        overflow: visible;
+        padding: 0 0 18px !important;
+      }
+
+      table,
+      thead,
+      tbody,
+      tr,
+      td {
+        display: block;
+        width: 100%;
+      }
+
+      thead {
+        display: none;
+      }
+
+      tr {
+        padding: 13px 0;
+        border-bottom: 2px solid var(--line);
+      }
+
+      tbody tr:nth-child(even) td,
+      tr:hover td {
+        background: transparent;
+      }
+
+      td {
+        display: grid;
+        grid-template-columns: minmax(96px, 34%) minmax(0, 1fr);
+        gap: 12px;
+        padding: 9px 0;
+        border-bottom: 1px solid rgba(23, 23, 23, .08);
+      }
+
+      td::before {
+        content: attr(data-label);
+        color: #66645f;
+        font-size: 13px;
+        line-height: 1.45;
+        font-weight: 820;
+      }
+
+      td:last-child {
+        border-bottom: 0;
+      }
+    }
+
+    @media (max-width: 460px) {
+      main {
+        padding-left: 15px;
+        padding-right: 15px;
+      }
+
+      h1 {
+        font-size: 34px;
+      }
+
+      .verdict-signal {
+        grid-template-columns: 1fr;
+      }
+
+      .signal-dot {
+        margin-left: 0;
+      }
+
+      .process-share-row {
+        grid-template-columns: minmax(0, 1fr) 48px;
+      }
+
+      .process-bar {
+        grid-column: 1 / 3;
+      }
+
+      td {
+        grid-template-columns: 1fr;
+        gap: 4px;
+      }
+    }
+
+    h2 {
+      border-top: 0;
+      padding-top: 0;
+      margin: 54px 0 18px;
+    }
+
+    h2::before {
+      content: "";
+      display: block;
+      width: 54px;
+      height: 3px;
+      background: #171717;
+      margin-bottom: 14px;
+    }
+
+    .measurement-panel,
+    .mode-panel {
+      border-top: 1px solid var(--strong-line);
+    }
+
+    .chart-card {
+      border-top: 0;
+      border-bottom: 1px solid var(--line);
+      padding-top: 0;
+    }
+
+    .chart-grid .chart-card:nth-last-child(-n+2) {
+      border-bottom: 0;
+    }
+
+    .chart-card-wide {
+      border-bottom: 1px solid var(--strong-line);
+      padding-bottom: 30px;
+    }
+
+    .table-card {
+      border-top: 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .table-card:last-of-type {
+      border-bottom: 0;
+    }
+
+    .table-summary {
+      border-bottom: 0;
+    }
+
+    .table-details[open] .table-summary {
+      border-bottom-color: var(--line);
+    }
+
+    @media (max-width: 780px) {
+      h2 {
+        margin-top: 42px;
+      }
+
+      .chart-grid .chart-card:nth-last-child(-n+2) {
+        border-bottom: 1px solid var(--line);
+      }
+
+      .chart-grid .chart-card:last-child {
+        border-bottom: 0;
+      }
+    }
+
+    body {
+      color: #161616;
+      font-size: 16px;
+      line-height: 1.6;
+      font-family: "SamsungOneKorean", "SamsungOneKoreanOTF", "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", "Malgun Gothic", Arial, sans-serif;
+      font-weight: 400;
+    }
+
+    main {
+      padding-top: clamp(36px, 4.6vw, 60px);
+    }
+
+    header {
+      padding-bottom: 30px;
+      margin-bottom: 40px;
+      border-bottom: 1px solid #171717;
+    }
+
+    .header-top {
+      grid-template-columns: minmax(0, 1fr) minmax(280px, 500px);
+      gap: clamp(28px, 5vw, 68px);
+    }
+
+    .report-kicker {
+      margin-bottom: 12px;
+      color: #6f6b64;
+      font-size: 12px;
+      font-weight: 760;
+      letter-spacing: .11em;
+    }
+
+    h1 {
+      max-width: 740px;
+      font-size: clamp(38px, 5vw, 66px);
+      line-height: 1.01;
+      font-weight: 760;
+    }
+
+    .model-block {
+      min-width: 0;
+      max-width: 500px;
+      gap: 12px;
+      align-self: start;
+      background: transparent;
+      border: 0;
+      padding-top: 4px;
+    }
+
+    .model-item,
+    .model-item:first-child {
+      display: grid;
+      grid-template-columns: 88px minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+      padding: 0;
+      margin: 0;
+      background: transparent;
+      border: 0;
+    }
+
+    .model-item + .model-item {
+      margin-top: 12px;
+    }
+
+    .model-item-label,
+    .header-label {
+      color: #6f6b64;
+      font-size: 12px;
+      line-height: 1.35;
+      font-weight: 760;
+      letter-spacing: .02em;
+    }
+
+    .model-item-value {
+      color: #171717;
+      font-size: 17px;
+      line-height: 1.38;
+      font-weight: 720;
+    }
+
+    .model-item-detail {
+      color: #46423d;
+      font-size: 15px;
+      line-height: 1.42;
+      font-weight: 600;
+    }
+
+    .model-block-inline {
+      max-width: 620px;
+    }
+
+    .model-block-inline .model-item {
+      grid-template-columns: 88px minmax(0, 1fr);
+    }
+
+    .model-inline-values {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+      min-width: 0;
+    }
+
+    .model-inline-values .model-item-detail::before {
+      content: "세부 모델";
+      color: #6f6b64;
+      font-size: 12px;
+      font-weight: 760;
+      margin-right: 6px;
+    }
+
+    html[lang="en"] .table-summary::after {
+      content: "Expand";
+    }
+
+    html[lang="en"] .table-details[open] .table-summary::after {
+      content: "Collapse";
+    }
+
+    html[lang="en"] .model-inline-values .model-item-detail::before {
+      content: "Detailed model";
+    }
+
+    .period-block {
+      grid-template-columns: 88px minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+      margin-top: 30px;
+      padding-top: 0;
+      border-top: 0;
+    }
+
+    .period-value {
+      color: #171717;
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 6px 10px;
+      font-size: clamp(18px, 1.55vw, 21px);
+      line-height: 1.42;
+      font-weight: 720;
+    }
+
+    .duration-inline {
+      color: #6f6b64;
+      display: inline;
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .diagnosis {
+      border-top: 0;
+      border-bottom: 1px solid #171717;
+      margin-bottom: 34px;
+    }
+
+    .verdict-title {
+      color: #171717;
+      font-size: 17px;
+      line-height: 1.2;
+      font-weight: 780;
+      letter-spacing: 0;
+      text-transform: none;
+    }
+
+    .verdict-value {
+      font-size: clamp(40px, 4.1vw, 58px);
+      font-weight: 780;
+      line-height: 1.02;
+    }
+
+    .verdict-detail {
+      color: #45413c;
+      font-size: clamp(17px, 1.25vw, 19px);
+      line-height: 1.6;
+    }
+
+    .fact-key {
+      font-size: 16px;
+      font-weight: 760;
+    }
+
+    .fact-value {
+      font-size: 20px;
+      font-weight: 760;
+      line-height: 1.34;
+    }
+
+    .fact-detail {
+      font-size: 15px;
+      color: #5f5b55;
+    }
+
+    .metric-label {
+      font-size: 12px;
+      font-weight: 760;
+      color: #6f6b64;
+    }
+
+    .metric-value {
+      font-size: clamp(24px, 1.9vw, 30px);
+      font-weight: 760;
+    }
+
+    .metric-sub {
+      color: #6f6b64;
+      font-size: 13px;
+    }
+
+    h2::before {
+      width: 44px;
+      height: 2px;
+      margin-bottom: 13px;
+    }
+
+    h2,
+    h3,
+    .measurement-title,
+    .mode-panel-title,
+    .table-summary strong {
+      font-weight: 760;
+    }
+
+    th {
+      background: transparent;
+      border-top: 0;
+      border-bottom: 1px solid #171717;
+      color: #5b5751;
+      font-size: 13px;
+      line-height: 1.35;
+      font-weight: 760;
+      padding: 10px 12px;
+    }
+
+    td {
+      color: #262421;
+      font-size: 15px;
+      line-height: 1.52;
+      padding: 13px 12px;
+      border-bottom: 1px solid #ddd6ca;
+    }
+
+    .table-summary strong {
+      font-size: clamp(19px, 1.45vw, 22px);
+      line-height: 1.3;
+    }
+
+    .table-summary::after {
+      font-weight: 720;
+      text-decoration-thickness: 1px;
+    }
+
+    @media (max-width: 1180px) {
+      .header-top {
+        grid-template-columns: 1fr;
+        gap: 24px;
+      }
+
+      .model-block {
+        max-width: none;
+        margin-top: 0;
+        padding-top: 0;
+      }
+    }
+
+    @media (max-width: 780px) {
+      header {
+        padding-bottom: 26px;
+        margin-bottom: 30px;
+      }
+
+      .report-kicker {
+        font-size: 11px;
+        margin-bottom: 10px;
+      }
+
+      h1 {
+        font-size: clamp(32px, 10vw, 40px);
+        line-height: 1.04;
+      }
+
+      .model-item,
+      .model-item:first-child,
+      .period-block {
+        grid-template-columns: 1fr;
+        gap: 5px;
+      }
+
+      .model-item + .model-item {
+        margin-top: 14px;
+      }
+
+      .period-block {
+        margin-top: 24px;
+      }
+
+      .model-item-value {
+        font-size: 16px;
+      }
+
+      .model-item-detail {
+        font-size: 14px;
+      }
+
+      .period-value {
+        font-size: 17px;
+      }
+
+      .duration-inline {
+        display: inline;
+        margin-top: 0;
+        font-size: 14px;
+      }
+    }
+
+    .source-badge,
+    .mode-missing-list .source-badge {
+      width: 22px;
+      height: 22px;
+      border: 0;
+      border-radius: 50%;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 820;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22);
+    }
+
+    .mode-missing-list .source-badge {
+      width: 19px;
+      height: 19px;
+      font-size: 10px;
+    }
+
+    .source-badge.source-samsung,
+    .mode-card-title .source-badge.source-samsung,
+    .mode-missing-list .source-badge.source-samsung {
+      background: #1428a0;
+      color: #fff;
+    }
+
+    .source-badge.source-windows,
+    .mode-card-title .source-badge.source-windows,
+    .mode-missing-list .source-badge.source-windows {
+      background: #0078d4;
+      color: #fff;
+    }
+
+    .source-badge.source-tag,
+    .mode-card-title .source-badge.source-tag,
+    .mode-missing-list .source-badge.source-tag {
+      background: #6d4aff;
+      color: #fff;
+    }
+
+    .mode-source-legend .source-badge {
+      margin-right: 1px;
+    }
+
+    .diagnosis {
+      margin-bottom: 28px;
+    }
+
+    .fact-row,
+    .fact-row.process-fact {
+      grid-template-columns: 132px minmax(0, .72fr) minmax(0, 1fr);
+      gap: 12px 16px;
+      padding: 12px 0;
+    }
+
+    .fact-value {
+      font-size: 19px;
+      line-height: 1.3;
+    }
+
+    .fact-detail {
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    .fact-row.process-fact-compact {
+      grid-template-columns: 132px minmax(0, 1fr);
+      align-items: center;
+    }
+
+    .process-fact-compact .process-chip-list {
+      grid-column: auto;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      width: 100%;
+      max-width: none;
+    }
+
+    .process-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+      max-width: 100%;
+      padding: 4px 8px;
+      border: 1px solid #d9d1c4;
+      background: #f5efe5;
+      color: #171717;
+      line-height: 1.25;
+    }
+
+    .process-chip .process-name-wrap {
+      min-width: 0;
+    }
+
+    .process-chip .process-name {
+      max-width: min(220px, 42vw);
+      color: #171717;
+      font-size: 14px;
+      font-weight: 740;
+    }
+
+    .process-chip b {
+      color: #655f57;
+      font-size: 13px;
+      font-weight: 760;
+      white-space: nowrap;
+    }
+
+    .process-chip .process-help {
+      width: 16px;
+      height: 16px;
+      font-size: 10px;
+      background: #eee6da;
+      color: #514b44;
+      border-color: #cfc5b8;
+    }
+
+    .metrics {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      margin-top: 4px;
+      gap: 0;
+    }
+
+    .metric {
+      min-height: 96px;
+      padding-top: 13px;
+      padding-bottom: 13px;
+    }
+
+    .metric-value {
+      overflow-wrap: anywhere;
+    }
+
+    .metric:nth-child(3) .metric-value {
+      font-size: clamp(18px, 1.25vw, 22px);
+      line-height: 1.25;
+    }
+
+    .measurement-panel,
+    .mode-panel {
+      padding-top: 18px;
+      padding-bottom: 22px;
+    }
+
+    .mode-observed-grid {
+      gap: 1px;
+    }
+
+    .mode-card {
+      min-height: 0;
+    }
+
+    .chart-grid,
+    .chart-card,
+    .chart-head,
+    .chart-legend {
+      min-width: 0;
+    }
+
+    .chart-card,
+    .chart-card-wide {
+      overflow: hidden;
+      scrollbar-gutter: auto;
+    }
+
+    .chart-head {
+      flex-wrap: wrap;
+    }
+
+    .chart-stat,
+    .chart-legend {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    .chart,
+    .chart-card .chart,
+    .chart-card-wide .chart {
+      width: 100%;
+      max-width: 100%;
+      min-width: 0 !important;
+      height: auto;
+    }
+
+    .chart-card svg {
+      display: block;
+    }
+
+    @media (max-width: 1180px) {
+      .metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 780px) {
+      .chart-card {
+        padding-left: 0;
+        padding-right: 0;
+      }
+
+      .chart-head,
+      .chart-legend,
+      .chart-card > h3,
+      .chart-card > .empty {
+        margin-left: 0;
+        margin-right: 0;
+      }
+
+      .fact-row,
+      .fact-row.process-fact,
+      .fact-row.process-fact-compact {
+        grid-template-columns: 1fr;
+        gap: 7px;
+        padding: 12px 0;
+      }
+
+      .process-fact-compact .process-chip-list {
+        grid-column: auto;
+      }
+
+      .process-chip {
+        padding: 4px 7px;
+      }
+
+      .process-chip .process-name {
+        max-width: 58vw;
+      }
+
+      .metrics {
+        grid-template-columns: 1fr;
+      }
+
+      .metric:nth-child(3) .metric-value {
+        font-size: 21px;
+      }
+    }
+
+    @media print {
+      body {
+        background: #fff;
+      }
+      main {
+        width: 100%;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: #fff;
+      }
+      .language-toggle {
+        display: none;
+      }
+    }
+  </style>
+  <script>
+    (function () {
+      var textNodes = [];
+      var attrNames = ['title', 'aria-label', 'data-tooltip'];
+      var exact = [
+        ['Battery Condition Report', 'Battery Power Diagnostics'],
+        ['배터리 전력 진단', 'Battery Power Diagnostics'],
+        ['배터리 전력 검사 결과', 'Battery Power Diagnostics'],
+        ['언어 전환', 'Switch language'],
+        ['언어', 'Language'],
+        ['한국어', 'Korean'],
+        ['측정 기간', 'Measurement Period'],
+        ['종합 판정', 'Power Consumption Assessment'],
+        ['소비전력 판정', 'Power Consumption Assessment'],
+        ['소비전력 상태', 'Power Consumption Status'],
+        ['화면 조건', 'Display Conditions'],
+        ['배터리 효율', 'Battery Health'],
+        ['충전 제한', 'Charge Limit'],
+        ['주요 프로세스', 'Main Processes'],
+        ['평균 소비전력', 'Average Power Consumption'],
+        ['기준 범위', 'Expected Range'],
+        ['분포', 'Distribution'],
+        ['예상 사용 시간', 'Estimated Runtime'],
+        ['예상 지속시간', 'Estimated Runtime'],
+        ['현재 측정 평균 기준', 'Based on the current measured average'],
+        ['측정 평균 기준', 'Based on the measured average'],
+        ['측정 평균', 'Measured average'],
+        ['Windows 완충 용량', 'Windows full-charge capacity'],
+        ['계산 불가', 'Not available'],
+        ['계산할 수 없습니다.', 'Cannot calculate.'],
+        ['배터리 사용 평균 소비전력이 필요합니다.', 'On-battery average power is required.'],
+        ['Windows 완충 용량을 읽지 못해 계산할 수 없습니다.', 'Windows full-charge capacity was not available, so runtime cannot be calculated.'],
+        ['배터리 사용 비율', 'Battery Test Coverage'],
+        ['모드별 소비전력', 'Power Consumption by Mode'],
+        ['조건별 소비전력', 'Power Consumption by Condition'],
+        ['차트', 'Charts'],
+        ['검토 데이터', 'Review Data'],
+        ['시간별 배터리 사용 전력', 'Battery Power Consumption Over Time'],
+        ['시간별 배터리 잔량', 'Battery Level Over Time'],
+        ['시간별 충전 전력', 'Charge Power Over Time'],
+        ['밝기 구간별 평균 소비전력', 'Average Power by Brightness'],
+        ['주사율별 평균 소비전력', 'Average Power by Refresh Rate'],
+        ['소비전력 구간별 시간', 'Time by Power Band'],
+        ['조건 구간별 소비전력', 'Power Consumption by Condition Segment'],
+        ['프로그램별 CPU 활동', 'CPU Activity by Program'],
+        ['소비전력이 높았던 시점', 'Highest Power Samples'],
+        ['상세 시간', 'Detailed Time'],
+        ['잔량', 'Battery Level'],
+        ['소비전력 W', 'Power W'],
+        ['수동 태그', 'Manual Tag'],
+        ['밝기', 'Brightness'],
+        ['주사율', 'Refresh Rate'],
+        ['절전', 'Energy Saver'],
+        ['같이 높았던 CPU 활동', 'CPU Activity Seen Together'],
+        ['프로그램', 'Program'],
+        ['관측 시간', 'Observed Time'],
+        ['CPU 활동 누적', 'CPU Time'],
+        ['관측 중 평균 소비전력', 'Average Power When Seen'],
+        ['기준 범위 초과 시간', 'Time Above Expected'],
+        ['구간', 'Segment'],
+        ['조건', 'Condition'],
+        ['실제 평균', 'Actual Average'],
+        ['판정', 'Assessment'],
+        ['보기', 'View'],
+        ['관측', 'Observed'],
+        ['관측 없음', 'Not observed'],
+        ['평균', 'Average'],
+        ['기준', 'Expected'],
+        ['현재 조건 반영', 'Adjusted for current conditions'],
+        ['중앙 / 상위 5% / 최대', 'Median / P95 / Max'],
+        ['정상 이하', 'Normal or lower'],
+        ['다소 높음', 'Slightly high'],
+        ['약간 높음', 'Slightly high'],
+        ['높음/매우 높음', 'High / Very high'],
+        ['매우 높음', 'Very high'],
+        ['높음', 'High'],
+        ['정상 범위', 'Normal range'],
+        ['판정 불가', 'Not enough data'],
+        ['확인 불가', 'Unavailable'],
+        ['미확인', 'Unknown'],
+        ['기록 없음', 'No record'],
+        ['없음', 'None'],
+        ['전원 연결 구간', 'AC connected interval'],
+        ['전원 연결 · 방전 없음', 'AC connected · no battery discharge'],
+        ['전원 연결', 'AC connected'],
+        ['배터리 사용', 'On battery'],
+        ['배터리', 'Battery'],
+        ['소비전력 판정에 사용', 'Used for assessment'],
+        ['그래프에서 배경 음영으로 표시', 'Shown as shaded background in the chart'],
+        ['생성 시간:', 'Generated:'],
+        ['기기 모델', 'Device Model'],
+        ['절전 (Energy Saver) ON', 'Energy Saver ON'],
+        ['절전 (Energy Saver) OFF', 'Energy Saver OFF'],
+        ['절전 (Energy Saver) 상태 미확인', 'Energy Saver status unknown'],
+        ['Windows 절전 (Energy Saver)', 'Windows Energy Saver'],
+        ['Windows 절전(Energy Saver)', 'Windows Energy Saver'],
+        ['Samsung Settings 전력 모드와 Windows 절전(Energy Saver) ON/OFF 조합은 8가지입니다. 관측된 조합만 표시합니다.', 'There are 8 combinations of Samsung Settings power mode and Windows Energy Saver ON/OFF. Only observed combinations are shown.'],
+        ['수동 태그와 Windows 절전(Energy Saver) ON/OFF 조합 중 관측된 조건만 표시합니다.', 'Only observed manual tag and Windows Energy Saver ON/OFF combinations are shown.'],
+        ['Windows 절전(Energy Saver) ON/OFF 중 관측된 조건만 표시합니다.', 'Only observed Windows Energy Saver ON/OFF states are shown.'],
+        ['이 리포트는 Windows와 기기 펌웨어가 보고한 배터리 값을 사용합니다. 값은 기기와 드라이버 상태에 따라 달라질 수 있습니다.', 'This report uses battery telemetry reported by Windows and device firmware. Values can vary by device and driver state.'],
+        ['이 리포트는 배터리 고장 여부를 단독으로 확정하지 않고, 배터리 효율과 측정 구간의 시스템 소비전력을 분리해 보여줍니다.', 'This report does not determine battery failure by itself. It separates battery health from system power draw during the measured period.'],
+        ['현재 밝기, 주사율, 해상도, Samsung 모드, Windows 절전 상태에서 보통 기대되는 소비전력과 실제 평균을 비교합니다. 조건이 바뀐 구간은 따로 계산한 뒤 합산합니다.', 'Compares the actual average with the expected power consumption for the current brightness, refresh rate, resolution, Samsung mode, and Windows Energy Saver state. Segments with changed conditions are calculated separately and then combined.'],
+        ['현재 밝기, 주사율, 해상도, Windows 절전 상태에서 보통 기대되는 소비전력과 실제 평균을 비교합니다. 조건이 바뀐 구간은 따로 계산한 뒤 합산합니다.', 'Compares the actual average with the expected power consumption for the current brightness, refresh rate, resolution, and Windows Energy Saver state. Segments with changed conditions are calculated separately and then combined.'],
+        ['배터리 사용 시간이 짧아 조건별 비교 신뢰도가 낮습니다.', 'The on-battery period is short, so condition-level confidence is limited.'],
+        ['현재 기록만 보면 소비전력은 정상적인 가벼운 사용 범위입니다.', 'Based on this log, power draw is in the normal light-use range.'],
+        ['평균 소비전력이 높아 배터리가 빨리 닳는 체감이 설명됩니다.', 'Average power draw is high enough to explain fast battery drain.'],
+        ['전체 측정 중 소비전력 판정에 반영된 배터리 사용 시간을 확인합니다.', 'Shows how much of the measurement was usable on-battery time for the assessment.'],
+        ['소비전력 판정은 이 구간만 기준으로 계산합니다.', 'The assessment is calculated only from this interval.'],
+        ['차트를 그리기에 데이터가 부족합니다.', 'Not enough data to draw this chart.'],
+        ['차트를 그리기에 배터리 전력 데이터가 부족합니다.', 'Not enough battery power data to draw this chart.'],
+        ['전력을 직접 잰 앱 목록은 아닙니다. 배터리 사용 중 CPU 활동이 많았던 앱을 소비전력이 높았던 시간대와 함께 본 참고 순위입니다.', 'This is not a direct per-app power measurement. It is a reference ranking of CPU activity seen during on-battery periods with high system power draw.'],
+        ['새 배터리가 담을 수 있도록 설계된 용량과, 지금 Windows가 완충 가능하다고 보는 용량을 비교한 값입니다.', 'Compares the capacity the battery was designed to hold with the full-charge capacity Windows currently reports.'],
+        ['90% 이상은 대체로 정상, 80-90%는 경미한 저하, 80% 미만은 사용 시간이 줄었다고 느낄 수 있고, 70% 안팎이면 점검이나 교체를 권장합니다.', '90% or higher is generally normal, 80-90% suggests mild wear, below 80% may reduce runtime, and around 70% is a reasonable point to inspect or replace.'],
+        ['Samsung Settings의 배터리 보호 설정입니다.', 'This is the Battery Protection setting from Samsung Settings.'],
+        ['제조사 앱, BIOS, 전원 관리 앱에서 설정할 수 있는 충전 한도입니다.', 'This is a charge limit set by the manufacturer app, BIOS, or power management software.'],
+        ['예를 들어 90% 제한은 배터리를 오래 쓰기 위한 충전 한도이며, 배터리 효율이 90%라는 뜻은 아닙니다.', 'For example, a 90% limit is a charging cap for battery longevity, not 90% battery health.'],
+        ['화면 밝기, 120Hz 같은 높은 주사율, 높은 해상도는 배터리 사용 시간을 줄일 수 있습니다.', 'Display brightness, high refresh rates such as 120Hz, and high resolution can reduce battery runtime.'],
+        ['이 값들은 소비전력 판정의 기준을 정할 때 함께 반영됩니다.', 'These values are included when setting the expected power range.'],
+        ['Samsung Settings 성능 모드는 제조사 전원/냉각 정책입니다.', 'Samsung Settings performance mode is the manufacturer power and cooling policy.'],
+        ['Silent와 Quiet은 팬 소음, CPU/GPU 순간 성능, 열 한계를 더 엄격히 제한해 전력을 줄이고, Optimized는 균형 설정, High Performance는 제한을 완화해 성능을 우선합니다.', 'Silent and Quiet reduce power by tightening fan noise, CPU/GPU boost, and thermal limits; Optimized balances them; High Performance relaxes limits for performance.'],
+        ['비교 기준은 Silent, Quiet, Optimized, High Performance 4개 모드입니다.', 'The comparison baseline is the four modes: Silent, Quiet, Optimized, and High Performance.'],
+        ['Windows 절전 (Energy Saver)은 화면 밝기와 백그라운드 앱/동기화 작업을 줄여 배터리를 아끼는 설정입니다.', 'Windows Energy Saver reduces screen brightness and background app or sync work to save battery.'],
+        ['비교 기준은 ON/OFF 2가지이며, 값을 읽지 못한 경우는 상태 미확인으로 별도 표시합니다.', 'The comparison baseline is ON/OFF; unreadable values are shown separately as unknown.'],
+        ['웹 브라우저입니다. 여러 탭, 확장 프로그램, 영상 재생, 웹앱 활동이 모두 Edge 프로세스로 합쳐 보일 수 있습니다.', 'Web browser. Tabs, extensions, video playback, and web app activity can appear together under Edge processes.'],
+        ['PowerShell, 명령 프롬프트, WSL 같은 셸을 여는 터미널 앱입니다. 터미널 자체보다 그 안에서 실행한 명령, 빌드, 개발 작업의 영향일 수 있습니다.', 'Terminal app for shells such as PowerShell, Command Prompt, and WSL. The load may come from commands, builds, or development work running inside it.'],
+        ['파일 탐색기와 Windows 셸입니다. 폴더 열기, 파일 복사, 미리보기, 작업 표시줄/바탕화면 동작이 포함될 수 있습니다.', 'File Explorer and the Windows shell. Folder browsing, file copy, previews, taskbar activity, and desktop actions can appear here.'],
+        ['PowerShell 5.1입니다. 스크립트 실행, 빌드, 파일 검색, 로그 처리 작업이 CPU 활동으로 잡힐 수 있습니다.', 'PowerShell 5.1. Script execution, builds, file search, and log processing can appear as CPU activity.'],
+        ['Windows에 기록된 실제 프로세스 이름:', 'Actual process name recorded by Windows:'],
+        ['키보드 입력, 입력기, 언어 전환 같은 Windows 텍스트 입력 기능을 담당합니다.', 'Handles Windows text input, IME, and language switching.'],
+        ['Windows 공식 배터리 리포트 기준', 'based on the official Windows battery report'],
+        ['CSV 기록값 기준', 'based on CSV log values'],
+        ['전체 구간', 'Entire period'],
+        ['평균 소비', 'average consumption'],
+        ['최고 소비', 'peak consumption'],
+        ['소비전력 매우 높음', 'Very high power consumption'],
+        ['소비전력 높음', 'High power consumption'],
+        ['소비전력 다소 높음', 'Slightly high power consumption'],
+        ['소비전력 보통', 'Normal power consumption'],
+        ['소비전력 다소 낮음', 'Slightly low power consumption'],
+        ['소비전력 낮음', 'Low power consumption'],
+        ['Samsung 모드', 'Samsung mode'],
+        ['Windows 입력 서비스', 'Windows Text Input Service'],
+        ['Windows 입력', 'Windows Text Input'],
+        ['Code 개발 도구', 'Code development tool'],
+        ['설계', 'design'],
+        ['현재 완충', 'current full charge'],
+        ['완충', 'full charge'],
+        ['사이클', 'cycles'],
+        ['방전 없음', 'no discharge'],
+        ['상태', 'status'],
+        ['초과 시간', 'time above'],
+        ['비율', 'share'],
+        ['신뢰도가 낮습니다.', 'confidence is limited.'],
+        ['시간이었습니다.', 'was on-battery time.'],
+        ['최대', 'Max'],
+        ['최고', 'Max'],
+        ['현재', 'Current']
+      ];
+
+      exact.sort(function (a, b) {
+        return b[0].length - a[0].length;
+      });
+
+      function pad(value) {
+        value = String(value);
+        return value.length < 2 ? '0' + value : value;
+      }
+
+      function translateCore(text) {
+        var result = text;
+        result = result.replace(/현재 측정 평균\s*([0-9.]+)\s*W\s*기준\s*·\s*Windows 완충 용량\s*([0-9.]+)Wh/g, function (match, avg, wh) {
+          return 'Based on the current measured average ' + avg + ' W · Windows full-charge capacity ' + wh + ' Wh';
+        });
+        result = result.replace(/현재 측정 평균\s*([0-9.]+)\s*W\s*기준/g, function (match, avg) {
+          return 'Based on the current measured average ' + avg + ' W';
+        });
+        result = result.replace(/측정 평균\s*([0-9.]+)\s*W\s*기준\s*·\s*Windows 완충 용량\s*([0-9.]+)Wh/g, function (match, avg, wh) {
+          return 'Based on measured average ' + avg + ' W · Windows full-charge capacity ' + wh + ' Wh';
+        });
+        result = result.replace(/측정 평균\s*([0-9.]+)\s*W\s*기준/g, function (match, avg) {
+          return 'Based on measured average ' + avg + ' W';
+        });
+        result = result.replace(/전체 측정 중\s*([0-9.]+)%가 배터리 사용 시간이었습니다\./g, function (match, value) {
+          return 'Of the full measurement, ' + value + '% was on-battery time.';
+        });
+        for (var i = 0; i < exact.length; i++) {
+          result = result.split(exact[i][0]).join(exact[i][1]);
+        }
+        result = result.replace(/cycles\s+([0-9]+)회/g, function (match, value) {
+          return 'cycles ' + value;
+        });
+        result = result.replace(/(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일/g, function (match, year, month, day) {
+          return year + '-' + pad(month) + '-' + pad(day);
+        });
+        result = result.replace(/(\d{1,2})월\s*(\d{1,2})일/g, function (match, month, day) {
+          return pad(month) + '/' + pad(day);
+        });
+        result = result.replace(/총\s*/g, 'total ');
+        result = result.replace(/(\d+(?:\.\d+)?)시간/g, function (match, value) { return value + ' hr'; });
+        result = result.replace(/(\d+(?:\.\d+)?)분/g, function (match, value) { return value + ' min'; });
+        result = result.replace(/(\d+(?:\.\d+)?)초/g, function (match, value) { return value + ' sec'; });
+        result = result.replace(/(\d+(?:\.\d+)?)가지 조건/g, function (match, value) { return value + ' conditions'; });
+        result = result.replace(/(\d+(?:\.\d+)?)가지/g, function (match, value) { return value + ' cases'; });
+        result = result.replace(/관측\s*(\d+)\/(\d+)/g, function (match, observed, total) {
+          return 'Observed ' + observed + '/' + total;
+        });
+        result = result.replace(/미확인\s*(\d+)/g, function (match, count) {
+          return 'unknown ' + count;
+        });
+        result = result.replace(/기준 범위\s*([0-9.]+)-([0-9.]+)W/g, function (match, low, high) {
+          return 'expected range ' + low + '-' + high + ' W';
+        });
+        result = result.replace(/실제\s*([0-9.]+)W/g, function (match, value) {
+          return 'actual ' + value + ' W';
+        });
+        result = result.replace(/밝기 평균\s*([0-9.]+)%/g, function (match, value) {
+          return 'average brightness ' + value + '%';
+        });
+        result = result.replace(/([0-9.]+)Hz 고정/g, function (match, value) {
+          return value + 'Hz fixed';
+        });
+        result = result.replace(/해상도\s*/g, 'resolution ');
+        result = result.replace(/([0-9.]+)%로 기록됨/g, function (match, value) {
+          return 'recorded as ' + value + '%';
+        });
+        result = result.replace(/조건 구간\s*(\d+):/g, function (match, value) {
+          return 'condition segment ' + value + ':';
+        });
+        result = result.replace(/평균\s*([0-9.]+)W/g, function (match, value) {
+          return 'average ' + value + ' W';
+        });
+        result = result.replace(/최고 소비\s*([0-9.]+)\s*W/g, function (match, value) {
+          return 'peak draw ' + value + ' W';
+        });
+        result = result.replace(/평균 소비\s*([0-9.]+)\s*W/g, function (match, value) {
+          return 'average draw ' + value + ' W';
+        });
+        result = result.replace(/CPU 활동\s*([0-9.]+)\s*sec/g, function (match, value) {
+          return 'CPU activity ' + value + ' sec';
+        });
+        return result;
+      }
+
+      function translateText(text) {
+        if (!text || !(/[가-힣]/.test(text) || text.indexOf('Battery Condition Report') >= 0)) {
+          return text;
+        }
+        var leading = text.match(/^\s*/)[0];
+        var trailing = text.match(/\s*$/)[0];
+        var core = text.trim();
+        if (!core) {
+          return text;
+        }
+        return leading + translateCore(core) + trailing;
+      }
+
+      function collectTextNodes() {
+        textNodes = [];
+        var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+          acceptNode: function (node) {
+            var parent = node.parentElement;
+            if (!parent) { return NodeFilter.FILTER_REJECT; }
+            var tag = parent.tagName;
+            if (tag === 'SCRIPT' || tag === 'STYLE') { return NodeFilter.FILTER_REJECT; }
+            if (!node.nodeValue || !node.nodeValue.trim()) { return NodeFilter.FILTER_REJECT; }
+            return NodeFilter.FILTER_ACCEPT;
+          }
+        });
+        var node;
+        while ((node = walker.nextNode())) {
+          textNodes.push({ node: node, ko: node.nodeValue });
+        }
+      }
+
+      function collectAttributes() {
+        var elements = document.querySelectorAll('body *');
+        for (var i = 0; i < elements.length; i++) {
+          for (var j = 0; j < attrNames.length; j++) {
+            var name = attrNames[j];
+            if (!elements[i].hasAttribute(name)) { continue; }
+            var storeName = 'data-ko-' + name.replace('data-', '');
+            if (!elements[i].hasAttribute(storeName)) {
+              elements[i].setAttribute(storeName, elements[i].getAttribute(name));
+            }
+          }
+        }
+      }
+
+      function applyLanguage(lang) {
+        if (!textNodes.length) {
+          collectTextNodes();
+        }
+        collectAttributes();
+        document.documentElement.lang = lang;
+        document.title = lang === 'en' ? 'Battery Power Diagnostics' : '배터리 전력 진단';
+
+        for (var i = 0; i < textNodes.length; i++) {
+          textNodes[i].node.nodeValue = lang === 'en' ? translateText(textNodes[i].ko) : textNodes[i].ko;
+        }
+
+        var elements = document.querySelectorAll('body *');
+        for (var e = 0; e < elements.length; e++) {
+          for (var a = 0; a < attrNames.length; a++) {
+            var attr = attrNames[a];
+            var stored = elements[e].getAttribute('data-ko-' + attr.replace('data-', ''));
+            if (stored === null) { continue; }
+            elements[e].setAttribute(attr, lang === 'en' ? translateText(stored) : stored);
+          }
+        }
+
+        var toggle = document.querySelector('[data-lang-toggle]');
+        if (toggle) {
+          toggle.setAttribute('aria-label', lang === 'en' ? 'Switch language. Current language: English.' : '언어 전환. 현재 언어: 한국어.');
+        }
+        var currentLabel = document.querySelector('[data-lang-current-label]');
+        var nextLabel = document.querySelector('[data-lang-next-label]');
+        if (currentLabel) { currentLabel.textContent = lang === 'en' ? 'English' : '한국어'; }
+        if (nextLabel) { nextLabel.textContent = lang === 'en' ? '한국어' : 'English'; }
+        try { window.localStorage.setItem('battery-profiler-lang', lang); } catch (error) {}
+      }
+
+      window.addEventListener('DOMContentLoaded', function () {
+        collectTextNodes();
+        collectAttributes();
+        var saved = null;
+        try { saved = window.localStorage.getItem('battery-profiler-lang'); } catch (error) {}
+        var browserLang = (navigator.language || navigator.userLanguage || '').toLowerCase();
+        var initial = saved || (browserLang.indexOf('ko') === 0 ? 'ko' : 'en');
+        applyLanguage(initial);
+        var button = document.querySelector('[data-lang-toggle]');
+        if (button) {
+          button.addEventListener('click', function () {
+            var next = document.documentElement.lang === 'en' ? 'ko' : 'en';
+            applyLanguage(next);
+          });
+        }
+      });
+    })();
+  </script>
+</head>
+<body>
+  <main>
+    <button class="language-toggle" type="button" data-lang-toggle aria-label="언어 전환">
+      <span class="lang-dot" aria-hidden="true"></span>
+      <span class="lang-current" data-lang-current-label>한국어</span>
+      <span class="lang-next" data-lang-next-label>English</span>
+    </button>
+    <header>
+      <div class="header-top">
+        <div class="report-title-wrap">
+          <div class="report-kicker">Battery Power Diagnostics</div>
+          <h1>배터리 전력 진단</h1>
+        </div>
+        <div class="header-device">
+          <div class="model-block"><div class="model-item model-item-primary"><div class="model-item-label">기기 모델</div><div class="model-item-value model-item-detail">Demo Windows Laptop</div></div></div>
+        </div>
+      </div>
+      <div class="period-block">
+        <div class="header-label">측정 기간</div>
+        <div class="period-value">2026년 5월 20일 09:00-09:49 <span class="duration-inline">(총 49분)</span></div>
+      </div>
+    </header>
+
+    <section class="diagnosis">
+      <section class="verdict elevated">
+        <div class="verdict-signal">
+          <div class="signal-dot"></div>
+          <div>
+            <div class="verdict-title">소비전력 판정</div>
+            <div class="verdict-value">다소 높음</div>
+            <div class="verdict-detail">기준 범위 8.1-14.6W &#183; 실제 15.1W</div>
+            <div class="verdict-runtime">
+              <div class="verdict-runtime-label">예상 지속시간</div>
+              <div class="verdict-runtime-value">3시간 38분</div>
+              <div class="verdict-runtime-detail">현재 측정 평균 15.07 W 기준 &#183; Windows 완충 용량 54.8Wh</div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="fact-grid">
+        <div class="fact-row elevated"><div class="fact-key"><span>소비전력 상태</span><span class="fact-help" tabindex="0" aria-label="현재 밝기, 주사율, 해상도, Samsung 모드, Windows 절전 상태에서 보통 기대되는 소비전력과 실제 평균을 비교합니다. 조건이 바뀐 구간은 따로 계산한 뒤 합산합니다." data-tooltip="현재 밝기, 주사율, 해상도, Samsung 모드, Windows 절전 상태에서 보통 기대되는 소비전력과 실제 평균을 비교합니다. 조건이 바뀐 구간은 따로 계산한 뒤 합산합니다.">?</span></div><div class="fact-value">다소 높음</div><div class="fact-detail">기준 범위 8.1-14.6W &#183; 실제 15.1W</div></div>
+        <div class="fact-row info"><div class="fact-key"><span>화면 조건</span><span class="fact-help" tabindex="0" aria-label="화면 밝기, 120Hz 같은 높은 주사율, 높은 해상도는 배터리 사용 시간을 줄일 수 있습니다. 이 값들은 소비전력 판정의 기준을 정할 때 함께 반영됩니다." data-tooltip="화면 밝기, 120Hz 같은 높은 주사율, 높은 해상도는 배터리 사용 시간을 줄일 수 있습니다. 이 값들은 소비전력 판정의 기준을 정할 때 함께 반영됩니다.">?</span></div><div class="fact-value">밝기 평균 55% &#183; 주사율 변동</div><div class="fact-detail">주사율 120Hz 27분(67.5%) &#183; 60Hz 13분(32.5%) &#183; 해상도 1920x1080</div></div>
+        <div class="fact-row info"><div class="fact-key"><span>배터리 효율</span><span class="fact-help" tabindex="0" aria-label="새 배터리가 담을 수 있도록 설계된 용량과, 지금 Windows가 완충 가능하다고 보는 용량을 비교한 값입니다. 90% 이상은 대체로 정상, 80-90%는 경미한 저하, 80% 미만은 사용 시간이 줄었다고 느낄 수 있고, 70% 안팎이면 점검이나 교체를 권장합니다." data-tooltip="새 배터리가 담을 수 있도록 설계된 용량과, 지금 Windows가 완충 가능하다고 보는 용량을 비교한 값입니다. 90% 이상은 대체로 정상, 80-90%는 경미한 저하, 80% 미만은 사용 시간이 줄었다고 느낄 수 있고, 70% 안팎이면 점검이나 교체를 권장합니다.">?</span></div><div class="fact-value">87.0% 보고값</div><div class="fact-detail">충전 제한 90%와 가까움 &#183; 실제 열화율로 단정하지 않음 &#183; 설계 63.0Wh / 완충 54.8Wh</div></div>
+        <div class="fact-row info"><div class="fact-key"><span>충전 제한</span><span class="fact-help" tabindex="0" aria-label="Samsung Settings의 배터리 보호 설정입니다. 예를 들어 90% 제한은 배터리를 오래 쓰기 위한 충전 한도이며, 배터리 효율이 90%라는 뜻은 아닙니다." data-tooltip="Samsung Settings의 배터리 보호 설정입니다. 예를 들어 90% 제한은 배터리를 오래 쓰기 위한 충전 한도이며, 배터리 효율이 90%라는 뜻은 아닙니다.">?</span></div><div class="fact-value">90%</div><div class="fact-detail">90%로 기록됨 &#183; 49분</div></div>
+        <div class="fact-row info process-fact process-fact-compact"><div class="fact-key"><span>주요 프로세스</span><span class="fact-help" tabindex="0" aria-label="전력을 직접 잰 앱 목록은 아닙니다. 배터리 사용 중 CPU 활동이 많았던 앱을 소비전력이 높았던 시간대와 함께 본 참고 순위입니다." data-tooltip="전력을 직접 잰 앱 목록은 아닙니다. 배터리 사용 중 CPU 활동이 많았던 앱을 소비전력이 높았던 시간대와 함께 본 참고 순위입니다.">?</span></div><div class="fact-value process-chip-list"><span class="process-chip"><span class="process-name-wrap"><span class="process-name">Microsoft Edge</span><span class="process-help" tabindex="0" aria-label="웹 브라우저입니다. 여러 탭, 확장 프로그램, 영상 재생, 웹앱 활동이 모두 Edge 프로세스로 합쳐 보일 수 있습니다." data-tooltip="웹 브라우저입니다. 여러 탭, 확장 프로그램, 영상 재생, 웹앱 활동이 모두 Edge 프로세스로 합쳐 보일 수 있습니다.">?</span></span><b>61%</b></span><span class="process-chip"><span class="process-name-wrap"><span class="process-name">Code 개발 도구</span><span class="process-help" tabindex="0" aria-label="Windows에는 Code라는 이름으로 기록됐습니다. Codex, Visual Studio Code, Cursor 같은 코드 편집기나 IDE가 이 이름으로 보일 수 있어 정확한 제품명은 구분하지 않습니다." data-tooltip="Windows에는 Code라는 이름으로 기록됐습니다. Codex, Visual Studio Code, Cursor 같은 코드 편집기나 IDE가 이 이름으로 보일 수 있어 정확한 제품명은 구분하지 않습니다.">?</span></span><b>29%</b></span><span class="process-chip"><span class="process-name-wrap"><span class="process-name">Windows Terminal</span><span class="process-help" tabindex="0" aria-label="PowerShell, 명령 프롬프트, WSL 같은 셸을 여는 터미널 앱입니다. 터미널 자체보다 그 안에서 실행한 명령, 빌드, 개발 작업의 영향일 수 있습니다." data-tooltip="PowerShell, 명령 프롬프트, WSL 같은 셸을 여는 터미널 앱입니다. 터미널 자체보다 그 안에서 실행한 명령, 빌드, 개발 작업의 영향일 수 있습니다.">?</span></span><b>5%</b></span></div></div>
+      </section>
+    </section>
+
+    <section class="metrics">
+      <section class="metric"><div class="metric-label">평균 소비전력</div><div class="metric-value">15.07 W</div><div class="metric-sub">다소 높음</div></section>
+      <section class="metric"><div class="metric-label">기준 범위</div><div class="metric-value">8.1-14.6 W</div><div class="metric-sub">현재 조건 반영</div></section>
+      <section class="metric"><div class="metric-label">분포</div><div class="metric-value">15.20 W / 21.30 W / 24.00 W</div><div class="metric-sub">중앙 / 상위 5% / 최대</div></section>
+    </section>
+
+    <section class="measurement-panel"><div class="measurement-title">배터리 사용 비율</div><div class="measurement-description">전체 측정 중 80%가 배터리 사용 시간이었습니다. 소비전력 판정은 이 구간만 기준으로 계산합니다.</div><div class="measurement-body"><div class="measurement-donut-wrap"><svg class="measurement-donut" viewBox="0 0 120 120" role="img" aria-label="배터리 사용 구간 비율"><circle class="donut-track" cx="60" cy="60" r="44"></circle><circle class="donut-segment donut-battery" cx="60" cy="60" r="44" pathLength="276.460" stroke-dasharray="220.040 56.420" stroke-dashoffset="0.000"><title>배터리 사용: 39분</title></circle><circle class="donut-segment donut-ac" cx="60" cy="60" r="44" pathLength="276.460" stroke-dasharray="56.420 220.040" stroke-dashoffset="-220.040"><title>전원 연결: 10분</title></circle></svg><div class="donut-center"><strong>80%</strong><span>배터리</span></div></div><div class="measure-legend"><div class="measure-legend-row"><span class="measure-dot measure-dot-battery"></span><span class="measure-name">배터리 사용</span><strong>39분</strong><em>80%</em><small>소비전력 판정에 사용</small></div><div class="measure-legend-row"><span class="measure-dot measure-dot-ac"></span><span class="measure-name">전원 연결</span><strong>10분</strong><em>20%</em><small>그래프에서 배경 음영으로 표시</small></div></div></div></section>
+
+    <section class="mode-panel">
+  <div class="mode-panel-head"><div><div class="mode-panel-title">모드별 소비전력</div><div class="mode-panel-description">Samsung Settings 전력 모드와 Windows 절전(Energy Saver) ON/OFF 조합은 8가지입니다. 관측된 조합만 표시합니다.</div><div class="mode-source-legend"><span><span class="source-badge source-samsung">S</span>Samsung Settings<span class="control-help mode-legend-help" tabindex="0" aria-label="Samsung Settings 성능 모드는 제조사 전원/냉각 정책입니다. Silent와 Quiet은 팬 소음, CPU/GPU 순간 성능, 열 한계를 더 엄격히 제한해 전력을 줄이고, Optimized는 균형 설정, High Performance는 제한을 완화해 성능을 우선합니다. 비교 기준은 Silent, Quiet, Optimized, High Performance 4개 모드입니다." data-tooltip="Samsung Settings 성능 모드는 제조사 전원/냉각 정책입니다. Silent와 Quiet은 팬 소음, CPU/GPU 순간 성능, 열 한계를 더 엄격히 제한해 전력을 줄이고, Optimized는 균형 설정, High Performance는 제한을 완화해 성능을 우선합니다. 비교 기준은 Silent, Quiet, Optimized, High Performance 4개 모드입니다.">?</span></span><span><span class="source-badge source-windows">W</span>Windows 절전 (Energy Saver)<span class="control-help mode-legend-help" tabindex="0" aria-label="Windows 절전 (Energy Saver)은 화면 밝기와 백그라운드 앱/동기화 작업을 줄여 배터리를 아끼는 설정입니다. 비교 기준은 ON/OFF 2가지이며, 값을 읽지 못한 경우는 상태 미확인으로 별도 표시합니다." data-tooltip="Windows 절전 (Energy Saver)은 화면 밝기와 백그라운드 앱/동기화 작업을 줄여 배터리를 아끼는 설정입니다. 비교 기준은 ON/OFF 2가지이며, 값을 읽지 못한 경우는 상태 미확인으로 별도 표시합니다.">?</span></span></div></div><div class="mode-panel-summary">관측 2/8</div></div>
+  <div class="mode-observed-grid">
+    <div class="mode-card observed elevated"><div class="mode-card-title"><div class="mode-source-line samsung-control"><span class="source-badge source-samsung">S</span><strong>Optimized</strong></div><div class="mode-source-line windows-control"><span class="source-badge source-windows">W</span><span>절전 (Energy Saver) ON</span></div></div><div class="mode-card-state"><span class="mode-state-dot"></span>소비전력 다소 높음</div><div class="mode-card-main"><strong>20분</strong><span>관측</span></div><div class="mode-card-lines"><div><span>평균</span><b>15.01 W</b></div><div><span>기준</span><b>7.5-13.9 W</b></div></div></div>
+    <div class="mode-card observed normal"><div class="mode-card-title"><div class="mode-source-line samsung-control"><span class="source-badge source-samsung">S</span><strong>Optimized</strong></div><div class="mode-source-line windows-control"><span class="source-badge source-windows">W</span><span>절전 (Energy Saver) OFF</span></div></div><div class="mode-card-state"><span class="mode-state-dot"></span>소비전력 보통</div><div class="mode-card-main"><strong>20분</strong><span>관측</span></div><div class="mode-card-lines"><div><span>평균</span><b>15.14 W</b></div><div><span>기준</span><b>8.8-15.2 W</b></div></div></div>
+  </div>
+  <details class="mode-missing-details"><summary><span>관측 없음</span><strong>6가지 조건</strong></summary><div class="mode-missing-list"><span><span class="source-badge source-samsung">S</span>Silent<span class="chip-separator"></span><span class="source-badge source-windows">W</span>절전 (Energy Saver) ON</span><span><span class="source-badge source-samsung">S</span>Silent<span class="chip-separator"></span><span class="source-badge source-windows">W</span>절전 (Energy Saver) OFF</span><span><span class="source-badge source-samsung">S</span>Quiet<span class="chip-separator"></span><span class="source-badge source-windows">W</span>절전 (Energy Saver) ON</span><span><span class="source-badge source-samsung">S</span>Quiet<span class="chip-separator"></span><span class="source-badge source-windows">W</span>절전 (Energy Saver) OFF</span><span><span class="source-badge source-samsung">S</span>High Performance<span class="chip-separator"></span><span class="source-badge source-windows">W</span>절전 (Energy Saver) ON</span><span><span class="source-badge source-samsung">S</span>High Performance<span class="chip-separator"></span><span class="source-badge source-windows">W</span>절전 (Energy Saver) OFF</span></div></details>
+</section>
+
+    <h2>차트</h2>
+    <section class="chart-grid">
+      <section class="chart-card chart-card-wide">
+  <div class="chart-head">
+    <h3>시간별 배터리 사용 전력</h3>
+    <div class="chart-stat">배터리 사용 39분 · 평균 소비 15.1 W · 최고 소비 24.0 W</div>
+  </div>
+  <div class="chart-legend"><span><i class="legend-band expected"></i>기준 범위</span><span><i class="legend-dot normal"></i>정상 이하</span><span><i class="legend-dot elevated"></i>다소 높음</span><span><i class="legend-dot critical"></i>높음/매우 높음</span><span><i class="legend-band ac"></i>전원 연결 구간</span></div>
+  <svg class="chart" viewBox="0 0 820 320" role="img" aria-label="시간별 배터리 사용 전력">
+    <rect class="ac-zone" x="58.0" y="36" width="143.0" height="232"><title>전원 연결 구간: 2026-05-20 09:00:00 - 2026-05-20 09:09:00</title></rect>
+    <text class="zone-label" x="129.5" y="60">전원 연결 · 방전 없음</text>
+    <rect class="expected-zone" x="201.1" y="139.9" width="15.0" height="59.0"><title>기준 범위 7.4-13.8W</title></rect>
+    <rect class="expected-zone" x="216.1" y="115.8" width="15.0" height="62.0"><title>기준 범위 9.7-16.4W</title></rect>
+    <rect class="expected-zone" x="231.2" y="150.1" width="15.0" height="56.0"><title>기준 범위 6.7-12.7W</title></rect>
+    <rect class="expected-zone" x="246.3" y="126.9" width="15.0" height="61.0"><title>기준 범위 8.6-15.2W</title></rect>
+    <rect class="expected-zone" x="261.3" y="128.8" width="15.0" height="62.0"><title>기준 범위 8.3-15.0W</title></rect>
+    <rect class="expected-zone" x="276.4" y="142.7" width="15.0" height="56.0"><title>기준 범위 7.5-13.5W</title></rect>
+    <rect class="expected-zone" x="291.4" y="139.9" width="15.0" height="59.0"><title>기준 범위 7.4-13.8W</title></rect>
+    <rect class="expected-zone" x="306.5" y="126.9" width="15.0" height="61.0"><title>기준 범위 8.6-15.2W</title></rect>
+    <rect class="expected-zone" x="321.6" y="139.0" width="15.0" height="58.0"><title>기준 범위 7.6-13.9W</title></rect>
+    <rect class="expected-zone" x="336.6" y="115.8" width="15.0" height="62.0"><title>기준 범위 9.7-16.4W</title></rect>
+    <rect class="expected-zone" x="351.7" y="139.9" width="15.0" height="59.0"><title>기준 범위 7.4-13.8W</title></rect>
+    <rect class="expected-zone" x="366.8" y="137.2" width="15.0" height="58.0"><title>기준 범위 7.9-14.1W</title></rect>
+    <rect class="expected-zone" x="381.8" y="128.8" width="15.0" height="62.0"><title>기준 범위 8.3-15.0W</title></rect>
+    <rect class="expected-zone" x="396.9" y="115.8" width="15.0" height="62.0"><title>기준 범위 9.7-16.4W</title></rect>
+    <rect class="expected-zone" x="411.9" y="150.1" width="15.0" height="56.0"><title>기준 범위 6.7-12.7W</title></rect>
+    <rect class="expected-zone" x="427.0" y="132.5" width="15.0" height="59.0"><title>기준 범위 8.2-14.6W</title></rect>
+    <rect class="expected-zone" x="442.1" y="128.8" width="15.0" height="62.0"><title>기준 범위 8.3-15.0W</title></rect>
+    <rect class="expected-zone" x="457.1" y="126.0" width="15.0" height="58.0"><title>기준 범위 9.0-15.3W</title></rect>
+    <rect class="expected-zone" x="472.2" y="139.9" width="15.0" height="59.0"><title>기준 범위 7.4-13.8W</title></rect>
+    <rect class="expected-zone" x="487.2" y="126.9" width="15.0" height="61.0"><title>기준 범위 8.6-15.2W</title></rect>
+    <rect class="expected-zone" x="502.3" y="150.1" width="15.0" height="56.0"><title>기준 범위 6.7-12.7W</title></rect>
+    <rect class="expected-zone" x="517.4" y="115.8" width="15.0" height="62.0"><title>기준 범위 9.7-16.4W</title></rect>
+    <rect class="expected-zone" x="532.4" y="139.9" width="15.0" height="59.0"><title>기준 범위 7.4-13.8W</title></rect>
+    <rect class="expected-zone" x="547.5" y="137.2" width="15.0" height="58.0"><title>기준 범위 7.9-14.1W</title></rect>
+    <rect class="expected-zone" x="562.6" y="128.8" width="15.0" height="62.0"><title>기준 범위 8.3-15.0W</title></rect>
+    <rect class="expected-zone" x="577.6" y="132.5" width="15.0" height="59.0"><title>기준 범위 8.2-14.6W</title></rect>
+    <rect class="expected-zone" x="592.7" y="150.1" width="15.0" height="56.0"><title>기준 범위 6.7-12.7W</title></rect>
+    <rect class="expected-zone" x="607.7" y="126.9" width="15.0" height="61.0"><title>기준 범위 8.6-15.2W</title></rect>
+    <rect class="expected-zone" x="622.8" y="128.8" width="15.0" height="62.0"><title>기준 범위 8.3-15.0W</title></rect>
+    <rect class="expected-zone" x="637.9" y="126.0" width="15.0" height="58.0"><title>기준 범위 9.0-15.3W</title></rect>
+    <rect class="expected-zone" x="652.9" y="139.9" width="15.0" height="59.0"><title>기준 범위 7.4-13.8W</title></rect>
+    <rect class="expected-zone" x="668.0" y="126.9" width="15.0" height="61.0"><title>기준 범위 8.6-15.2W</title></rect>
+    <rect class="expected-zone" x="683.0" y="139.0" width="15.0" height="58.0"><title>기준 범위 7.6-13.9W</title></rect>
+    <rect class="expected-zone" x="698.1" y="115.8" width="15.0" height="62.0"><title>기준 범위 9.7-16.4W</title></rect>
+    <rect class="expected-zone" x="713.2" y="139.9" width="15.0" height="59.0"><title>기준 범위 7.4-13.8W</title></rect>
+    <rect class="expected-zone" x="728.2" y="142.7" width="15.0" height="56.0"><title>기준 범위 7.5-13.5W</title></rect>
+    <rect class="expected-zone" x="743.3" y="128.8" width="15.0" height="62.0"><title>기준 범위 8.3-15.0W</title></rect>
+    <rect class="expected-zone" x="758.3" y="115.8" width="15.0" height="62.0"><title>기준 범위 9.7-16.4W</title></rect>
+    <rect class="expected-zone" x="773.4" y="150.1" width="15.0" height="56.0"><title>기준 범위 6.7-12.7W</title></rect>
+    <rect class="expected-zone" x="788.5" y="126.9" width="7.5" height="61.0"><title>기준 범위 8.6-15.2W</title></rect>
+    <line class="grid-line" x1="58" y1="36" x2="796" y2="36" />
+    <line class="grid-line" x1="58" y1="152.0" x2="796" y2="152.0" />
+    <line class="grid-line" x1="58" y1="268" x2="796" y2="268" />
+    
+    <line class="grid-line" x1="58.0" y1="36" x2="58.0" y2="268" />
+    <text class="tick start" x="58.0" y="306">09:00</text>
+    <line class="grid-line" x1="208.6" y1="36" x2="208.6" y2="268" />
+    <text class="tick" x="208.6" y="306">09:10</text>
+    <line class="grid-line" x1="359.2" y1="36" x2="359.2" y2="268" />
+    <text class="tick" x="359.2" y="306">09:20</text>
+    <line class="grid-line" x1="494.8" y1="36" x2="494.8" y2="268" />
+    <text class="tick" x="494.8" y="306">09:29</text>
+    <line class="grid-line" x1="645.4" y1="36" x2="645.4" y2="268" />
+    <text class="tick" x="645.4" y="306">09:39</text>
+    <line class="grid-line" x1="796.0" y1="36" x2="796.0" y2="268" />
+    <text class="tick end" x="796.0" y="306">09:49</text>
+    <line class="axis" x1="58" y1="36" x2="58" y2="268" />
+    <line class="axis" x1="58" y1="268" x2="796" y2="268" />
+    <text class="tick ytick" x="8" y="41">25.0</text>
+    <text class="tick ytick" x="8" y="152.0">12.5</text>
+    <text class="tick ytick" x="8" y="268">0.0</text>
+    <text class="axis-label" x="8" y="152">W</text>
+    <line x1="208.6" y1="188.7" x2="223.7" y2="176.1" stroke="#0b7a4b" stroke-width="3.2" stroke-linecap="round"><title>조건 구간 1: 보통, 평균 8.6W, 기준 범위 7.4-13.8W</title></line>
+    <line x1="223.7" y1="176.1" x2="238.7" y2="163.6" stroke="#0b7a4b" stroke-width="3.2" stroke-linecap="round"><title>조건 구간 2: 보통, 평균 9.9W, 기준 범위 9.7-16.4W</title></line>
+    <line x1="238.7" y1="163.6" x2="253.8" y2="151.1" stroke="#0b7a4b" stroke-width="3.2" stroke-linecap="round"><title>조건 구간 3: 보통, 평균 11.3W, 기준 범위 6.7-12.7W</title></line>
+    <line x1="253.8" y1="151.1" x2="268.9" y2="138.5" stroke="#0b7a4b" stroke-width="3.2" stroke-linecap="round"><title>조건 구간 4: 보통, 평균 12.6W, 기준 범위 8.6-15.2W</title></line>
+    <line x1="268.9" y1="138.5" x2="283.9" y2="126.0" stroke="#0b7a4b" stroke-width="3.2" stroke-linecap="round"><title>조건 구간 5: 보통, 평균 14.0W, 기준 범위 8.3-15.0W</title></line>
+    <line x1="283.9" y1="126.0" x2="299.0" y2="113.5" stroke="#b36800" stroke-width="3.2" stroke-linecap="round"><title>조건 구간 6: 다소 높음, 평균 15.3W, 기준 범위 7.5-13.5W</title></line>
+    <line x1="299.0" y1="113.5" x2="314.0" y2="101.0" stroke="#b36800" stroke-width="3.2" stroke-linecap="round"><title>조건 구간 7: 다소 높음, 평균 16.7W, 기준 범위 7.4-13.8W</title></line>
+    <line x1="314.0" y1="101.0" x2="329.1" y2="201.2" stroke="#b36800" stroke-width="3.2" stroke-linecap="round"><title>조건 구간 8: 다소 높음, 평균 18.0W, 기준 범위 8.6-15.2W</title></line>
+    <line x1="329.1" y1="201.2" x2="344.2" y2="188.7" stroke="#0b7a4b" stroke-width="3.2" stroke-linecap="round"><title>조건 구간 9: 다소 낮음, 평균 7.2W, 기준 범위 7.6-13.9W</title></line>
+    <line x1="344.2" y1="188.7" x2="359.2" y2="176.1" stroke="#0b7a4b" stroke-width="3.2" stroke-linecap="round"><title>조건 구간 10: 낮음, 평균 8.6W, 기준 범위 9.7-16.4W</title></line>
+    <line x1="359.2" y1="176.1" x2="374.3" y2="163.6" stroke="#0b7a4b" stroke-width="3.2" stroke-linecap="round"><title>조건 구간 11: 보통, 평균 9.9W, 기준 범위 7.4-13.8W</title></line>
+    <line x1="374.3" y1="163.6" x2="389.3" y2="151.1" stroke="#0b7a4b" stroke-width="3.2" stroke-linecap="round"><title>조건 구간 12: 보통, 평균 11.3W, 기준 범위 7.9-14.1W</title></line>
+    <line x1="389.3" y1="151.1" x2="404.4" y2="138.5" stroke="#0b7a4b" stroke-width="3.2" stroke-linecap="round"><title>조건 구간 13: 보통, 평균 12.6W, 기준 범위 8.3-15.0W</title></line>
+    <line x1="404.4" y1="138.5" x2="419.5" y2="102.8" stroke="#0b7a4b" stroke-width="3.2" stroke-linecap="round"><title>조건 구간 14: 보통, 평균 14.0W, 기준 범위 9.7-16.4W</title></line>
+    <line x1="419.5" y1="102.8" x2="434.5" y2="90.3" stroke="#b42318" stroke-width="3.2" stroke-linecap="round"><title>조건 구간 15: 높음, 평균 17.8W, 기준 범위 6.7-12.7W</title></line>
+    <line x1="434.5" y1="90.3" x2="449.6" y2="77.8" stroke="#b42318" stroke-width="3.2" stroke-linecap="round"><title>조건 구간 16: 높음, 평균 19.2W, 기준 범위 8.2-14.6W</title></line>
+    <line x1="449.6" y1="77.8" x2="464.7" y2="178.0" stroke="#b42318" stroke-width="3.2" stroke-linecap="round"><title>조건 구간 17: 높음, 평균 20.5W, 기준 범위 8.3-15.0W</title></line>
+    <line x1="464.7" y1="178.0" x2="479.7" y2="165.5" stroke="#0b7a4b" stroke-width="3.2" stroke-linecap="round"><title>조건 구간 18: 보통, 평균 9.7W, 기준 범위 9.0-15.3W</title></line>
+    <line x1="479.7" y1="165.5" x2="494.8" y2="152.9" stroke="#0b7a4b" stroke-width="3.2" stroke-linecap="round"><title>조건 구간 19: 보통, 평균 11.1W, 기준 범위 7.4-13.8W</title></line>
+    <line x1="494.8" y1="152.9" x2="509.8" y2="140.4" stroke="#0b7a4b" stroke-width="3.2" stroke-linecap="round"><title>조건 구간 20: 보통, 평균 12.4W, 기준 범위 8.6-15.2W</title></line>
+    <line x1="509.8" y1="140.4" x2="524.9" y2="127.9" stroke="#b36800" stroke-width="3.2" stroke-linecap="round"><title>조건 구간 21: 다소 높음, 평균 13.8W, 기준 범위 6.7-12.7W</title></line>
+    <line x1="524.9" y1="127.9" x2="540.0" y2="115.3" stroke="#0b7a4b" stroke-width="3.2" stroke-linecap="round"><title>조건 구간 22: 보통, 평균 15.1W, 기준 범위 9.7-16.4W</title></line>
+    <line x1="540.0" y1="115.3" x2="555.0" y2="102.8" stroke="#b36800" stroke-width="3.2" stroke-linecap="round"><title>조건 구간 23: 다소 높음, 평균 16.5W, 기준 범위 7.4-13.8W</title></line>
+    <line x1="555.0" y1="102.8" x2="570.1" y2="90.3" stroke="#b42318" stroke-width="3.2" stroke-linecap="round"><title>조건 구간 24: 높음, 평균 17.8W, 기준 범위 7.9-14.1W</title></line>
+    <line x1="570.1" y1="90.3" x2="585.1" y2="77.8" stroke="#b42318" stroke-width="3.2" stroke-linecap="round"><title>조건 구간 25: 높음, 평균 19.2W, 기준 범위 8.3-15.0W</title></line>
+    <line x1="585.1" y1="77.8" x2="600.2" y2="178.0" stroke="#b42318" stroke-width="3.2" stroke-linecap="round"><title>조건 구간 26: 높음, 평균 20.5W, 기준 범위 8.2-14.6W</title></line>
+    <line x1="600.2" y1="178.0" x2="615.3" y2="165.5" stroke="#0b7a4b" stroke-width="3.2" stroke-linecap="round"><title>조건 구간 27: 보통, 평균 9.7W, 기준 범위 6.7-12.7W</title></line>
+    <line x1="615.3" y1="165.5" x2="630.3" y2="120.4" stroke="#0b7a4b" stroke-width="3.2" stroke-linecap="round"><title>조건 구간 28: 보통, 평균 11.1W, 기준 범위 8.6-15.2W</title></line>
+    <line x1="630.3" y1="120.4" x2="645.4" y2="107.9" stroke="#b36800" stroke-width="3.2" stroke-linecap="round"><title>조건 구간 29: 다소 높음, 평균 15.9W, 기준 범위 8.3-15.0W</title></line>
+    <line x1="645.4" y1="107.9" x2="660.4" y2="95.4" stroke="#b36800" stroke-width="3.2" stroke-linecap="round"><title>조건 구간 30: 다소 높음, 평균 17.3W, 기준 범위 9.0-15.3W</title></line>
+    <line x1="660.4" y1="95.4" x2="675.5" y2="82.9" stroke="#b42318" stroke-width="3.2" stroke-linecap="round"><title>조건 구간 31: 높음, 평균 18.6W, 기준 범위 7.4-13.8W</title></line>
+    <line x1="675.5" y1="82.9" x2="690.6" y2="70.3" stroke="#b42318" stroke-width="3.2" stroke-linecap="round"><title>조건 구간 32: 높음, 평균 20.0W, 기준 범위 8.6-15.2W</title></line>
+    <line x1="690.6" y1="70.3" x2="705.6" y2="57.8" stroke="#b42318" stroke-width="3.2" stroke-linecap="round"><title>조건 구간 33: 매우 높음, 평균 21.3W, 기준 범위 7.6-13.9W</title></line>
+    <line x1="705.6" y1="57.8" x2="720.7" y2="45.3" stroke="#b42318" stroke-width="3.2" stroke-linecap="round"><title>조건 구간 34: 높음, 평균 22.7W, 기준 범위 9.7-16.4W</title></line>
+    <line x1="720.7" y1="45.3" x2="735.8" y2="145.5" stroke="#b42318" stroke-width="3.2" stroke-linecap="round"><title>조건 구간 35: 매우 높음, 평균 24.0W, 기준 범위 7.4-13.8W</title></line>
+    <line x1="735.8" y1="145.5" x2="750.8" y2="133.0" stroke="#0b7a4b" stroke-width="3.2" stroke-linecap="round"><title>조건 구간 36: 보통, 평균 13.2W, 기준 범위 7.5-13.5W</title></line>
+    <line x1="750.8" y1="133.0" x2="765.9" y2="120.4" stroke="#0b7a4b" stroke-width="3.2" stroke-linecap="round"><title>조건 구간 37: 보통, 평균 14.6W, 기준 범위 8.3-15.0W</title></line>
+    <line x1="765.9" y1="120.4" x2="780.9" y2="107.9" stroke="#0b7a4b" stroke-width="3.2" stroke-linecap="round"><title>조건 구간 38: 보통, 평균 15.9W, 기준 범위 9.7-16.4W</title></line>
+    <line x1="780.9" y1="107.9" x2="796.0" y2="95.4" stroke="#b42318" stroke-width="3.2" stroke-linecap="round"><title>조건 구간 39: 높음, 평균 17.3W, 기준 범위 6.7-12.7W</title></line>
+    <circle cx="720.7" cy="45.3" r="4.2" fill="#b42318"><title>5월 20일 09:44: 24.0W, 기준 범위 7.4-13.8W</title></circle>
+    <circle cx="796.0" cy="95.4" r="4.2" fill="#b42318"><title>5월 20일 09:49: 18.6W, 기준 범위 8.6-15.2W</title></circle>
+  </svg>
+</section>
+      <section class="chart-card">
+  <div class="chart-head">
+    <h3>시간별 배터리 잔량</h3>
+    <div class="chart-stat">현재 69.0% · 평균 82.6% · 최고 92.0%</div>
+  </div>
+  <svg class="chart" viewBox="0 0 820 300" role="img" aria-label="시간별 배터리 잔량">
+    <line class="grid-line" x1="58" y1="34" x2="796" y2="34" />
+    <line class="grid-line" x1="58" y1="143.0" x2="796" y2="143.0" />
+    <line class="grid-line" x1="58" y1="252" x2="796" y2="252" />
+    <line class="grid-line" x1="58.0" y1="34" x2="58.0" y2="252" />
+    <text class="tick start" x="58.0" y="288">09:00</text>
+    <line class="grid-line" x1="238.7" y1="34" x2="238.7" y2="252" />
+    <text class="tick" x="238.7" y="288">09:12</text>
+    <line class="grid-line" x1="419.5" y1="34" x2="419.5" y2="252" />
+    <text class="tick" x="419.5" y="288">09:24</text>
+    <line class="grid-line" x1="615.3" y1="34" x2="615.3" y2="252" />
+    <text class="tick" x="615.3" y="288">09:37</text>
+    <line class="grid-line" x1="796.0" y1="34" x2="796.0" y2="252" />
+    <text class="tick end" x="796.0" y="288">09:49</text>
+    <line class="axis" x1="58" y1="34" x2="58" y2="252" />
+    <line class="axis" x1="58" y1="252" x2="796" y2="252" />
+    <text class="tick ytick" x="8" y="39">92.0</text>
+    <text class="tick ytick" x="8" y="143.0">80.5</text>
+    <text class="tick ytick" x="8" y="252">69.0</text>
+    <text class="axis-label" x="8" y="143">%</text>
+    <polyline points="58.0,34.0 73.1,34.0 88.1,34.0 103.2,34.0 118.2,34.0 133.3,34.0 148.4,34.0 163.4,34.0 178.5,34.0 193.6,34.0 208.6,34.0 223.7,43.5 238.7,43.5 253.8,53.0 268.9,53.0 283.9,62.4 299.0,71.9 314.0,71.9 329.1,81.4 344.2,81.4 359.2,90.9 374.3,100.3 389.3,100.3 404.4,109.8 419.5,109.8 434.5,119.3 449.6,128.8 464.7,128.8 479.7,138.3 494.8,138.3 509.8,147.7 524.9,157.2 540.0,157.2 555.0,166.7 570.1,166.7 585.1,176.2 600.2,185.7 615.3,185.7 630.3,195.1 645.4,195.1 660.4,204.6 675.5,214.1 690.6,214.1 705.6,223.6 720.7,223.6 735.8,233.0 750.8,242.5 765.9,242.5 780.9,252.0 796.0,252.0" fill="none" stroke="#3d4a54" stroke-width="3" />
+    <circle cx="58.0" cy="34.0" r="3" fill="#3d4a54"><title>2026-05-20 09:00:00: 92.00</title></circle>
+    <circle cx="118.2" cy="34.0" r="3" fill="#3d4a54"><title>2026-05-20 09:04:00: 92.00</title></circle>
+    <circle cx="178.5" cy="34.0" r="3" fill="#3d4a54"><title>2026-05-20 09:08:00: 92.00</title></circle>
+    <circle cx="238.7" cy="43.5" r="3" fill="#3d4a54"><title>2026-05-20 09:12:00: 91.00</title></circle>
+    <circle cx="299.0" cy="71.9" r="3" fill="#3d4a54"><title>2026-05-20 09:16:00: 88.00</title></circle>
+    <circle cx="359.2" cy="90.9" r="3" fill="#3d4a54"><title>2026-05-20 09:20:00: 86.00</title></circle>
+    <circle cx="419.5" cy="109.8" r="3" fill="#3d4a54"><title>2026-05-20 09:24:00: 84.00</title></circle>
+    <circle cx="479.7" cy="138.3" r="3" fill="#3d4a54"><title>2026-05-20 09:28:00: 81.00</title></circle>
+    <circle cx="540.0" cy="157.2" r="3" fill="#3d4a54"><title>2026-05-20 09:32:00: 79.00</title></circle>
+    <circle cx="600.2" cy="185.7" r="3" fill="#3d4a54"><title>2026-05-20 09:36:00: 76.00</title></circle>
+    <circle cx="660.4" cy="204.6" r="3" fill="#3d4a54"><title>2026-05-20 09:40:00: 74.00</title></circle>
+    <circle cx="720.7" cy="223.6" r="3" fill="#3d4a54"><title>2026-05-20 09:44:00: 72.00</title></circle>
+    <circle cx="780.9" cy="252.0" r="3" fill="#3d4a54"><title>2026-05-20 09:48:00: 69.00</title></circle>
+    <circle cx="796.0" cy="252.0" r="3" fill="#3d4a54"><title>2026-05-20 09:49:00: 69.00</title></circle>
+  </svg>
+</section>
+      <section class="chart-card">
+  <div class="chart-head">
+    <h3>시간별 충전 전력</h3>
+    <div class="chart-stat">현재 18.5W · 평균 18.5W · 최고 18.5W</div>
+  </div>
+  <svg class="chart" viewBox="0 0 820 300" role="img" aria-label="시간별 충전 전력">
+    <line class="grid-line" x1="58" y1="34" x2="796" y2="34" />
+    <line class="grid-line" x1="58" y1="143.0" x2="796" y2="143.0" />
+    <line class="grid-line" x1="58" y1="252" x2="796" y2="252" />
+    <line class="grid-line" x1="58.0" y1="34" x2="58.0" y2="252" />
+    <text class="tick start" x="58.0" y="288">09:00</text>
+    <line class="grid-line" x1="222.0" y1="34" x2="222.0" y2="252" />
+    <text class="tick" x="222.0" y="288">09:02</text>
+    <line class="grid-line" x1="386.0" y1="34" x2="386.0" y2="252" />
+    <text class="tick" x="386.0" y="288">09:04</text>
+    <line class="grid-line" x1="632.0" y1="34" x2="632.0" y2="252" />
+    <text class="tick" x="632.0" y="288">09:07</text>
+    <line class="grid-line" x1="796.0" y1="34" x2="796.0" y2="252" />
+    <text class="tick end" x="796.0" y="288">09:09</text>
+    <line class="axis" x1="58" y1="34" x2="58" y2="252" />
+    <line class="axis" x1="58" y1="252" x2="796" y2="252" />
+    <text class="tick ytick" x="8" y="39">19.5</text>
+    <text class="tick ytick" x="8" y="143.0">18.8</text>
+    <text class="tick ytick" x="8" y="252">18.0</text>
+    <text class="axis-label" x="8" y="143">W</text>
+    <polyline points="58.0,179.3 140.0,179.3 222.0,179.3 304.0,179.3 386.0,179.3 468.0,179.3 550.0,179.3 632.0,179.3 714.0,179.3 796.0,179.3" fill="none" stroke="#1d5f8f" stroke-width="3" />
+    <circle cx="58.0" cy="179.3" r="3" fill="#1d5f8f"><title>2026-05-20 09:00:00: 18.50</title></circle>
+    <circle cx="140.0" cy="179.3" r="3" fill="#1d5f8f"><title>2026-05-20 09:01:00: 18.50</title></circle>
+    <circle cx="222.0" cy="179.3" r="3" fill="#1d5f8f"><title>2026-05-20 09:02:00: 18.50</title></circle>
+    <circle cx="304.0" cy="179.3" r="3" fill="#1d5f8f"><title>2026-05-20 09:03:00: 18.50</title></circle>
+    <circle cx="386.0" cy="179.3" r="3" fill="#1d5f8f"><title>2026-05-20 09:04:00: 18.50</title></circle>
+    <circle cx="468.0" cy="179.3" r="3" fill="#1d5f8f"><title>2026-05-20 09:05:00: 18.50</title></circle>
+    <circle cx="550.0" cy="179.3" r="3" fill="#1d5f8f"><title>2026-05-20 09:06:00: 18.50</title></circle>
+    <circle cx="632.0" cy="179.3" r="3" fill="#1d5f8f"><title>2026-05-20 09:07:00: 18.50</title></circle>
+    <circle cx="714.0" cy="179.3" r="3" fill="#1d5f8f"><title>2026-05-20 09:08:00: 18.50</title></circle>
+    <circle cx="796.0" cy="179.3" r="3" fill="#1d5f8f"><title>2026-05-20 09:09:00: 18.50</title></circle>
+  </svg>
+</section>
+      <section class="chart-card">
+  <div class="chart-head">
+    <h3>소비전력 구간별 시간</h3>
+    <div class="chart-stat">최대 16.0분</div>
+  </div>
+  <svg class="chart" viewBox="0 0 820 336" role="img" aria-label="소비전력 구간별 시간">
+    <text class="bar-label" x="324" y="49"><title>15-20 W</title>15-20 W</text>
+    <rect x="340" y="30" width="402.0" height="28" fill="#6e6255"><title>15-20 W: 16.0분</title></rect>
+    <text class="bar-value" x="752.0" y="49">16.0분</text>
+    <text class="bar-label" x="324" y="89"><title>10-15 W</title>10-15 W</text>
+    <rect x="340" y="70" width="302.0" height="28" fill="#6e6255"><title>10-15 W: 12.0분</title></rect>
+    <text class="bar-value" x="652.0" y="89">12.0분</text>
+    <text class="bar-label" x="324" y="129"><title>5-10 W</title>5-10 W</text>
+    <rect x="340" y="110" width="176.0" height="28" fill="#6e6255"><title>5-10 W: 7.0분</title></rect>
+    <text class="bar-value" x="526.0" y="129">7.0분</text>
+    <text class="bar-label" x="324" y="169"><title>20-25 W</title>20-25 W</text>
+    <rect x="340" y="150" width="126.0" height="28" fill="#6e6255"><title>20-25 W: 5.0분</title></rect>
+    <text class="bar-value" x="476.0" y="169">5.0분</text>
+    <text class="bar-label" x="324" y="209"><title>30+ W</title>30+ W</text>
+    <rect x="340" y="190" width="2.0" height="28" fill="#6e6255"><title>30+ W: 0.0분</title></rect>
+    <text class="bar-value" x="352.0" y="209">0.0분</text>
+    <text class="bar-label" x="324" y="249"><title>25-30 W</title>25-30 W</text>
+    <rect x="340" y="230" width="2.0" height="28" fill="#6e6255"><title>25-30 W: 0.0분</title></rect>
+    <text class="bar-value" x="352.0" y="249">0.0분</text>
+    <text class="bar-label" x="324" y="289"><title>0-5 W</title>0-5 W</text>
+    <rect x="340" y="270" width="2.0" height="28" fill="#6e6255"><title>0-5 W: 0.0분</title></rect>
+    <text class="bar-value" x="352.0" y="289">0.0분</text>
+  </svg>
+</section>
+      <section class="chart-card">
+  <div class="chart-head">
+    <h3>밝기 구간별 평균 소비전력</h3>
+    <div class="chart-stat">최대 15.6 W</div>
+  </div>
+  <svg class="chart" viewBox="0 0 820 256" role="img" aria-label="밝기 구간별 평균 소비전력">
+    <text class="bar-label" x="324" y="49"><title>61-80</title>61-80</text>
+    <rect x="340" y="30" width="402.0" height="28" fill="#6e6255"><title>61-80: 15.6 W</title></rect>
+    <text class="bar-value" x="752.0" y="49">15.6 W</text>
+    <text class="bar-label" x="324" y="89"><title>21-40</title>21-40</text>
+    <rect x="340" y="70" width="399.0" height="28" fill="#6e6255"><title>21-40: 15.5 W</title></rect>
+    <text class="bar-value" x="749.0" y="89">15.5 W</text>
+    <text class="bar-label" x="324" y="129"><title>41-60</title>41-60</text>
+    <rect x="340" y="110" width="391.0" height="28" fill="#6e6255"><title>41-60: 15.2 W</title></rect>
+    <text class="bar-value" x="741.0" y="129">15.2 W</text>
+    <text class="bar-label" x="324" y="169"><title>Unknown</title>Unknown</text>
+    <rect x="340" y="150" width="382.0" height="28" fill="#6e6255"><title>Unknown: 14.9 W</title></rect>
+    <text class="bar-value" x="732.0" y="169">14.9 W</text>
+    <text class="bar-label" x="324" y="209"><title>81-100</title>81-100</text>
+    <rect x="340" y="190" width="363.0" height="28" fill="#6e6255"><title>81-100: 14.1 W</title></rect>
+    <text class="bar-value" x="713.0" y="209">14.1 W</text>
+  </svg>
+</section>
+      <section class="chart-card">
+  <div class="chart-head">
+    <h3>주사율별 평균 소비전력</h3>
+    <div class="chart-stat">최대 15.6 W</div>
+  </div>
+  <svg class="chart" viewBox="0 0 820 136" role="img" aria-label="주사율별 평균 소비전력">
+    <text class="bar-label" x="324" y="49"><title>120</title>120</text>
+    <rect x="340" y="30" width="402.0" height="28" fill="#6e6255"><title>120: 15.6 W</title></rect>
+    <text class="bar-value" x="752.0" y="49">15.6 W</text>
+    <text class="bar-label" x="324" y="89"><title>60</title>60</text>
+    <rect x="340" y="70" width="363.0" height="28" fill="#6e6255"><title>60: 14.1 W</title></rect>
+    <text class="bar-value" x="713.0" y="89">14.1 W</text>
+  </svg>
+</section>
+    </section>
+
+    <h2>검토 데이터</h2>
+    <details class="table-card table-details">
+  <summary class="table-summary"><div class="summary-text"><strong>조건 구간별 소비전력</strong><div class="table-subtitle">전체 구간: 2026년 5월 20일 09:00-09:49 (총 49분)</div></div></summary>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>구간</th><th>조건</th><th>실제 평균</th><th>기준 범위</th><th>판정</th><th>같이 높았던 CPU 활동</th></tr></thead>
+      <tbody>
+        <tr><td data-label="구간"><details class="time-detail"><summary>#1</summary><div><span>5월 20일 09:10</span><span>1분</span></div></details></td><td data-label="조건">Samsung 모드 Optimized &#183; 수동 메모: Samsung Silent + Windows Energy Saver &#183; 120Hz &#183; 절전 (Energy Saver) ON &#183; 해상도 1920x1080</td><td data-label="실제 평균">8.55 W</td><td data-label="기준 범위">7.4-13.8 W</td><td data-label="판정">보통 &#183; 범위 내</td><td data-label="같이 높았던 CPU 활동">System &#183; CPU 활동 0.5초, Microsoft Edge &#183; CPU 활동 0.4초</td></tr>
+        <tr><td data-label="구간"><details class="time-detail"><summary>#2</summary><div><span>5월 20일 09:11</span><span>1분</span></div></details></td><td data-label="조건">Samsung 모드 Optimized &#183; 수동 메모: Samsung Silent + Windows Energy Saver &#183; 밝기 81-100% &#183; 120Hz &#183; 절전 (Energy Saver) OFF &#183; 해상도 1920x1080</td><td data-label="실제 평균">9.90 W</td><td data-label="기준 범위">9.7-16.4 W</td><td data-label="판정">보통 &#183; 범위 내</td><td data-label="같이 높았던 CPU 활동">System &#183; CPU 활동 0.5초, Microsoft Edge &#183; CPU 활동 0.4초</td></tr>
+        <tr><td data-label="구간"><details class="time-detail"><summary>#3</summary><div><span>5월 20일 09:12</span><span>1분</span></div></details></td><td data-label="조건">Samsung 모드 Optimized &#183; 수동 메모: Samsung Silent + Windows Energy Saver &#183; 밝기 21-40% &#183; 60Hz &#183; 절전 (Energy Saver) ON &#183; 해상도 1920x1080</td><td data-label="실제 평균">11.25 W</td><td data-label="기준 범위">6.7-12.7 W</td><td data-label="판정">보통 &#183; 범위 내</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 1.2초, Code 개발 도구 &#183; CPU 활동 0.8초</td></tr>
+        <tr><td data-label="구간"><details class="time-detail"><summary>#4</summary><div><span>5월 20일 09:13</span><span>1분</span></div></details></td><td data-label="조건">Samsung 모드 Optimized &#183; 수동 메모: Samsung Silent + Windows Energy Saver &#183; 밝기 41-60% &#183; 120Hz &#183; 절전 (Energy Saver) OFF &#183; 해상도 1920x1080</td><td data-label="실제 평균">12.60 W</td><td data-label="기준 범위">8.6-15.2 W</td><td data-label="판정">보통 &#183; 범위 내</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 1.2초, Code 개발 도구 &#183; CPU 활동 0.8초</td></tr>
+        <tr><td data-label="구간"><details class="time-detail"><summary>#5</summary><div><span>5월 20일 09:14</span><span>1분</span></div></details></td><td data-label="조건">Samsung 모드 Optimized &#183; 수동 메모: Samsung Silent + Windows Energy Saver &#183; 밝기 61-80% &#183; 120Hz &#183; 절전 (Energy Saver) ON &#183; 해상도 1920x1080</td><td data-label="실제 평균">13.95 W</td><td data-label="기준 범위">8.3-15.0 W</td><td data-label="판정">보통 &#183; 범위 내</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 1.2초, Code 개발 도구 &#183; CPU 활동 0.8초</td></tr>
+        <tr><td data-label="구간"><details class="time-detail"><summary>#6</summary><div><span>5월 20일 09:15</span><span>1분</span></div></details></td><td data-label="조건">Samsung 모드 Optimized &#183; 수동 메모: Samsung Silent + Windows Energy Saver &#183; 60Hz &#183; 절전 (Energy Saver) OFF &#183; 해상도 1920x1080</td><td data-label="실제 평균">15.30 W</td><td data-label="기준 범위">7.5-13.5 W</td><td data-label="판정">다소 높음 &#183; +1.8 W</td><td data-label="같이 높았던 CPU 활동">Code 개발 도구 &#183; CPU 활동 2.0초, Microsoft Edge &#183; CPU 활동 1.7초</td></tr>
+        <tr><td data-label="구간"><details class="time-detail"><summary>#7</summary><div><span>5월 20일 09:16</span><span>1분</span></div></details></td><td data-label="조건">Samsung 모드 Optimized &#183; 수동 메모: Samsung Silent + Windows Energy Saver &#183; 밝기 21-40% &#183; 120Hz &#183; 절전 (Energy Saver) ON &#183; 해상도 1920x1080</td><td data-label="실제 평균">16.65 W</td><td data-label="기준 범위">7.4-13.8 W</td><td data-label="판정">다소 높음 &#183; +2.9 W</td><td data-label="같이 높았던 CPU 활동">Code 개발 도구 &#183; CPU 활동 2.0초, Microsoft Edge &#183; CPU 활동 1.7초</td></tr>
+        <tr><td data-label="구간"><details class="time-detail"><summary>#8</summary><div><span>5월 20일 09:17</span><span>1분</span></div></details></td><td data-label="조건">Samsung 모드 Optimized &#183; 수동 메모: Samsung Silent + Windows Energy Saver &#183; 밝기 41-60% &#183; 120Hz &#183; 절전 (Energy Saver) OFF &#183; 해상도 1920x1080</td><td data-label="실제 평균">18.00 W</td><td data-label="기준 범위">8.6-15.2 W</td><td data-label="판정">다소 높음 &#183; +2.8 W</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 3.5초, Code 개발 도구 &#183; CPU 활동 1.2초, Windows Terminal &#183; CPU 활동 0.7초</td></tr>
+        <tr><td data-label="구간"><details class="time-detail"><summary>#9</summary><div><span>5월 20일 09:18</span><span>1분</span></div></details></td><td data-label="조건">Samsung 모드 Optimized &#183; 수동 메모: Samsung Silent + Windows Energy Saver &#183; 밝기 61-80% &#183; 60Hz &#183; 절전 (Energy Saver) ON &#183; 해상도 1920x1080</td><td data-label="실제 평균">7.20 W</td><td data-label="기준 범위">7.6-13.9 W</td><td data-label="판정">다소 낮음 &#183; 범위 내</td><td data-label="같이 높았던 CPU 활동">System &#183; CPU 활동 0.5초, Microsoft Edge &#183; CPU 활동 0.4초</td></tr>
+        <tr><td data-label="구간"><details class="time-detail"><summary>#10</summary><div><span>5월 20일 09:19</span><span>1분</span></div></details></td><td data-label="조건">Samsung 모드 Optimized &#183; 수동 메모: Samsung Silent + Windows Energy Saver &#183; 밝기 81-100% &#183; 120Hz &#183; 절전 (Energy Saver) OFF &#183; 해상도 1920x1080</td><td data-label="실제 평균">8.55 W</td><td data-label="기준 범위">9.7-16.4 W</td><td data-label="판정">낮음 &#183; 범위 내</td><td data-label="같이 높았던 CPU 활동">System &#183; CPU 활동 0.5초, Microsoft Edge &#183; CPU 활동 0.4초</td></tr>
+        <tr><td data-label="구간"><details class="time-detail"><summary>#11</summary><div><span>5월 20일 09:20</span><span>1분</span></div></details></td><td data-label="조건">Samsung 모드 Optimized &#183; 수동 메모: Samsung Silent + Windows Energy Saver &#183; 120Hz &#183; 절전 (Energy Saver) ON &#183; 해상도 1920x1080</td><td data-label="실제 평균">9.90 W</td><td data-label="기준 범위">7.4-13.8 W</td><td data-label="판정">보통 &#183; 범위 내</td><td data-label="같이 높았던 CPU 활동">System &#183; CPU 활동 0.5초, Microsoft Edge &#183; CPU 활동 0.4초</td></tr>
+        <tr><td data-label="구간"><details class="time-detail"><summary>#12</summary><div><span>5월 20일 09:21</span><span>1분</span></div></details></td><td data-label="조건">Samsung 모드 Optimized &#183; 수동 메모: Samsung Silent + Windows Energy Saver &#183; 밝기 41-60% &#183; 60Hz &#183; 절전 (Energy Saver) OFF &#183; 해상도 1920x1080</td><td data-label="실제 평균">11.25 W</td><td data-label="기준 범위">7.9-14.1 W</td><td data-label="판정">보통 &#183; 범위 내</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 1.2초, Code 개발 도구 &#183; CPU 활동 0.8초</td></tr>
+        <tr><td data-label="구간"><details class="time-detail"><summary>#13</summary><div><span>5월 20일 09:22</span><span>1분</span></div></details></td><td data-label="조건">Samsung 모드 Optimized &#183; 수동 메모: Samsung Silent + Windows Energy Saver &#183; 밝기 61-80% &#183; 120Hz &#183; 절전 (Energy Saver) ON &#183; 해상도 1920x1080</td><td data-label="실제 평균">12.60 W</td><td data-label="기준 범위">8.3-15.0 W</td><td data-label="판정">보통 &#183; 범위 내</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 1.2초, Code 개발 도구 &#183; CPU 활동 0.8초</td></tr>
+        <tr><td data-label="구간"><details class="time-detail"><summary>#14</summary><div><span>5월 20일 09:23</span><span>1분</span></div></details></td><td data-label="조건">Samsung 모드 Optimized &#183; 수동 메모: Samsung Silent + Windows Energy Saver &#183; 밝기 81-100% &#183; 120Hz &#183; 절전 (Energy Saver) OFF &#183; 해상도 1920x1080</td><td data-label="실제 평균">13.95 W</td><td data-label="기준 범위">9.7-16.4 W</td><td data-label="판정">보통 &#183; 범위 내</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 1.2초, Code 개발 도구 &#183; CPU 활동 0.8초</td></tr>
+        <tr><td data-label="구간"><details class="time-detail"><summary>#15</summary><div><span>5월 20일 09:24</span><span>1분</span></div></details></td><td data-label="조건">Samsung 모드 Optimized &#183; 수동 메모: Samsung Optimized + Windows Balanced &#183; 밝기 21-40% &#183; 60Hz &#183; 절전 (Energy Saver) ON &#183; 해상도 1920x1080</td><td data-label="실제 평균">17.80 W</td><td data-label="기준 범위">6.7-12.7 W</td><td data-label="판정">높음 &#183; +5.1 W</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 3.5초, Code 개발 도구 &#183; CPU 활동 1.2초, Windows Terminal &#183; CPU 활동 0.7초</td></tr>
+        <tr><td data-label="구간"><details class="time-detail"><summary>#16</summary><div><span>5월 20일 09:25</span><span>1분</span></div></details></td><td data-label="조건">Samsung 모드 Optimized &#183; 수동 메모: Samsung Optimized + Windows Balanced &#183; 120Hz &#183; 절전 (Energy Saver) OFF &#183; 해상도 1920x1080</td><td data-label="실제 평균">19.15 W</td><td data-label="기준 범위">8.2-14.6 W</td><td data-label="판정">높음 &#183; +4.6 W</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 3.5초, Code 개발 도구 &#183; CPU 활동 1.2초, Windows Terminal &#183; CPU 활동 0.7초</td></tr>
+        <tr><td data-label="구간"><details class="time-detail"><summary>#17</summary><div><span>5월 20일 09:26</span><span>1분</span></div></details></td><td data-label="조건">Samsung 모드 Optimized &#183; 수동 메모: Samsung Optimized + Windows Balanced &#183; 밝기 61-80% &#183; 120Hz &#183; 절전 (Energy Saver) ON &#183; 해상도 1920x1080</td><td data-label="실제 평균">20.50 W</td><td data-label="기준 범위">8.3-15.0 W</td><td data-label="판정">높음 &#183; +5.5 W</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 4.6초, Code 개발 도구 &#183; CPU 활동 1.5초, Windows Search Indexer &#183; CPU 활동 0.8초</td></tr>
+        <tr><td data-label="구간"><details class="time-detail"><summary>#18</summary><div><span>5월 20일 09:27</span><span>1분</span></div></details></td><td data-label="조건">Samsung 모드 Optimized &#183; 수동 메모: Samsung Optimized + Windows Balanced &#183; 밝기 81-100% &#183; 60Hz &#183; 절전 (Energy Saver) OFF &#183; 해상도 1920x1080</td><td data-label="실제 평균">9.70 W</td><td data-label="기준 범위">9.0-15.3 W</td><td data-label="판정">보통 &#183; 범위 내</td><td data-label="같이 높았던 CPU 활동">System &#183; CPU 활동 0.5초, Microsoft Edge &#183; CPU 활동 0.4초</td></tr>
+        <tr><td data-label="구간"><details class="time-detail"><summary>#19</summary><div><span>5월 20일 09:28</span><span>1분</span></div></details></td><td data-label="조건">Samsung 모드 Optimized &#183; 수동 메모: Samsung Optimized + Windows Balanced &#183; 밝기 21-40% &#183; 120Hz &#183; 절전 (Energy Saver) ON &#183; 해상도 1920x1080</td><td data-label="실제 평균">11.05 W</td><td data-label="기준 범위">7.4-13.8 W</td><td data-label="판정">보통 &#183; 범위 내</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 1.2초, Code 개발 도구 &#183; CPU 활동 0.8초</td></tr>
+        <tr><td data-label="구간"><details class="time-detail"><summary>#20</summary><div><span>5월 20일 09:29</span><span>1분</span></div></details></td><td data-label="조건">Samsung 모드 Optimized &#183; 수동 메모: Samsung Optimized + Windows Balanced &#183; 밝기 41-60% &#183; 120Hz &#183; 절전 (Energy Saver) OFF &#183; 해상도 1920x1080</td><td data-label="실제 평균">12.40 W</td><td data-label="기준 범위">8.6-15.2 W</td><td data-label="판정">보통 &#183; 범위 내</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 1.2초, Code 개발 도구 &#183; CPU 활동 0.8초</td></tr>
+        <tr><td data-label="구간"><details class="time-detail"><summary>#21</summary><div><span>5월 20일 09:30</span><span>1분</span></div></details></td><td data-label="조건">Samsung 모드 Optimized &#183; 수동 메모: Samsung Optimized + Windows Balanced &#183; 60Hz &#183; 절전 (Energy Saver) ON &#183; 해상도 1920x1080</td><td data-label="실제 평균">13.75 W</td><td data-label="기준 범위">6.7-12.7 W</td><td data-label="판정">다소 높음 &#183; +1.1 W</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 1.2초, Code 개발 도구 &#183; CPU 활동 0.8초</td></tr>
+        <tr><td data-label="구간"><details class="time-detail"><summary>#22</summary><div><span>5월 20일 09:31</span><span>1분</span></div></details></td><td data-label="조건">Samsung 모드 Optimized &#183; 수동 메모: Samsung Optimized + Windows Balanced &#183; 밝기 81-100% &#183; 120Hz &#183; 절전 (Energy Saver) OFF &#183; 해상도 1920x1080</td><td data-label="실제 평균">15.10 W</td><td data-label="기준 범위">9.7-16.4 W</td><td data-label="판정">보통 &#183; 범위 내</td><td data-label="같이 높았던 CPU 활동">Code 개발 도구 &#183; CPU 활동 2.0초, Microsoft Edge &#183; CPU 활동 1.7초</td></tr>
+        <tr><td data-label="구간"><details class="time-detail"><summary>#23</summary><div><span>5월 20일 09:32</span><span>1분</span></div></details></td><td data-label="조건">Samsung 모드 Optimized &#183; 수동 메모: Samsung Optimized + Windows Balanced &#183; 밝기 21-40% &#183; 120Hz &#183; 절전 (Energy Saver) ON &#183; 해상도 1920x1080</td><td data-label="실제 평균">16.45 W</td><td data-label="기준 범위">7.4-13.8 W</td><td data-label="판정">다소 높음 &#183; +2.7 W</td><td data-label="같이 높았던 CPU 활동">Code 개발 도구 &#183; CPU 활동 2.0초, Microsoft Edge &#183; CPU 활동 1.7초</td></tr>
+        <tr><td data-label="구간"><details class="time-detail"><summary>#24</summary><div><span>5월 20일 09:33</span><span>1분</span></div></details></td><td data-label="조건">Samsung 모드 Optimized &#183; 수동 메모: Samsung Optimized + Windows Balanced &#183; 밝기 41-60% &#183; 60Hz &#183; 절전 (Energy Saver) OFF &#183; 해상도 1920x1080</td><td data-label="실제 평균">17.80 W</td><td data-label="기준 범위">7.9-14.1 W</td><td data-label="판정">높음 &#183; +3.7 W</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 3.5초, Code 개발 도구 &#183; CPU 활동 1.2초, Windows Terminal &#183; CPU 활동 0.7초</td></tr>
+        <tr><td data-label="구간"><details class="time-detail"><summary>#25</summary><div><span>5월 20일 09:34</span><span>1분</span></div></details></td><td data-label="조건">Samsung 모드 Optimized &#183; 수동 메모: Samsung Optimized + Windows Balanced &#183; 밝기 61-80% &#183; 120Hz &#183; 절전 (Energy Saver) ON &#183; 해상도 1920x1080</td><td data-label="실제 평균">19.15 W</td><td data-label="기준 범위">8.3-15.0 W</td><td data-label="판정">높음 &#183; +4.2 W</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 3.5초, Code 개발 도구 &#183; CPU 활동 1.2초, Windows Terminal &#183; CPU 활동 0.7초</td></tr>
+        <tr><td data-label="구간"><details class="time-detail"><summary>#26</summary><div><span>5월 20일 09:35</span><span>1분</span></div></details></td><td data-label="조건">Samsung 모드 Optimized &#183; 수동 메모: Samsung Optimized + Windows Balanced &#183; 120Hz &#183; 절전 (Energy Saver) OFF &#183; 해상도 1920x1080</td><td data-label="실제 평균">20.50 W</td><td data-label="기준 범위">8.2-14.6 W</td><td data-label="판정">높음 &#183; +5.9 W</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 4.6초, Code 개발 도구 &#183; CPU 활동 1.5초, Windows Search Indexer &#183; CPU 활동 0.8초</td></tr>
+        <tr><td data-label="구간"><details class="time-detail"><summary>#27</summary><div><span>5월 20일 09:36</span><span>1분</span></div></details></td><td data-label="조건">Samsung 모드 Optimized &#183; 수동 메모: Samsung Optimized + Windows Balanced &#183; 밝기 21-40% &#183; 60Hz &#183; 절전 (Energy Saver) ON &#183; 해상도 1920x1080</td><td data-label="실제 평균">9.70 W</td><td data-label="기준 범위">6.7-12.7 W</td><td data-label="판정">보통 &#183; 범위 내</td><td data-label="같이 높았던 CPU 활동">System &#183; CPU 활동 0.5초, Microsoft Edge &#183; CPU 활동 0.4초</td></tr>
+        <tr><td data-label="구간"><details class="time-detail"><summary>#28</summary><div><span>5월 20일 09:37</span><span>1분</span></div></details></td><td data-label="조건">Samsung 모드 Optimized &#183; 수동 메모: Samsung Optimized + Windows Balanced &#183; 밝기 41-60% &#183; 120Hz &#183; 절전 (Energy Saver) OFF &#183; 해상도 1920x1080</td><td data-label="실제 평균">11.05 W</td><td data-label="기준 범위">8.6-15.2 W</td><td data-label="판정">보통 &#183; 범위 내</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 1.2초, Code 개발 도구 &#183; CPU 활동 0.8초</td></tr>
+        <tr><td data-label="구간"><details class="time-detail"><summary>#29</summary><div><span>5월 20일 09:38</span><span>1분</span></div></details></td><td data-label="조건">Samsung 모드 Optimized &#183; 수동 메모: Samsung High Performance + Windows Balanced &#183; 밝기 61-80% &#183; 120Hz &#183; 절전 (Energy Saver) ON &#183; 해상도 1920x1080</td><td data-label="실제 평균">15.90 W</td><td data-label="기준 범위">8.3-15.0 W</td><td data-label="판정">다소 높음 &#183; +0.9 W</td><td data-label="같이 높았던 CPU 활동">Code 개발 도구 &#183; CPU 활동 2.0초, Microsoft Edge &#183; CPU 활동 1.7초</td></tr>
+        <tr><td data-label="구간"><details class="time-detail"><summary>#30</summary><div><span>5월 20일 09:39</span><span>1분</span></div></details></td><td data-label="조건">Samsung 모드 Optimized &#183; 수동 메모: Samsung High Performance + Windows Balanced &#183; 밝기 81-100% &#183; 60Hz &#183; 절전 (Energy Saver) OFF &#183; 해상도 1920x1080</td><td data-label="실제 평균">17.25 W</td><td data-label="기준 범위">9.0-15.3 W</td><td data-label="판정">다소 높음 &#183; +2.0 W</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 3.5초, Code 개발 도구 &#183; CPU 활동 1.2초, Windows Terminal &#183; CPU 활동 0.7초</td></tr>
+        <tr><td data-label="구간"><details class="time-detail"><summary>#31</summary><div><span>5월 20일 09:40</span><span>1분</span></div></details></td><td data-label="조건">Samsung 모드 Optimized &#183; 수동 메모: Samsung High Performance + Windows Balanced &#183; 120Hz &#183; 절전 (Energy Saver) ON &#183; 해상도 1920x1080</td><td data-label="실제 평균">18.60 W</td><td data-label="기준 범위">7.4-13.8 W</td><td data-label="판정">높음 &#183; +4.8 W</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 3.5초, Code 개발 도구 &#183; CPU 활동 1.2초, Windows Terminal &#183; CPU 활동 0.7초</td></tr>
+        <tr><td data-label="구간"><details class="time-detail"><summary>#32</summary><div><span>5월 20일 09:41</span><span>1분</span></div></details></td><td data-label="조건">Samsung 모드 Optimized &#183; 수동 메모: Samsung High Performance + Windows Balanced &#183; 밝기 41-60% &#183; 120Hz &#183; 절전 (Energy Saver) OFF &#183; 해상도 1920x1080</td><td data-label="실제 평균">19.95 W</td><td data-label="기준 범위">8.6-15.2 W</td><td data-label="판정">높음 &#183; +4.8 W</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 3.5초, Code 개발 도구 &#183; CPU 활동 1.2초, Windows Terminal &#183; CPU 활동 0.7초</td></tr>
+        <tr><td data-label="구간"><details class="time-detail"><summary>#33</summary><div><span>5월 20일 09:42</span><span>1분</span></div></details></td><td data-label="조건">Samsung 모드 Optimized &#183; 수동 메모: Samsung High Performance + Windows Balanced &#183; 밝기 61-80% &#183; 60Hz &#183; 절전 (Energy Saver) ON &#183; 해상도 1920x1080</td><td data-label="실제 평균">21.30 W</td><td data-label="기준 범위">7.6-13.9 W</td><td data-label="판정">매우 높음 &#183; +7.4 W</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 4.6초, Code 개발 도구 &#183; CPU 활동 1.5초, Windows Search Indexer &#183; CPU 활동 0.8초</td></tr>
+        <tr><td data-label="구간"><details class="time-detail"><summary>#34</summary><div><span>5월 20일 09:43</span><span>1분</span></div></details></td><td data-label="조건">Samsung 모드 Optimized &#183; 수동 메모: Samsung High Performance + Windows Balanced &#183; 밝기 81-100% &#183; 120Hz &#183; 절전 (Energy Saver) OFF &#183; 해상도 1920x1080</td><td data-label="실제 평균">22.65 W</td><td data-label="기준 범위">9.7-16.4 W</td><td data-label="판정">높음 &#183; +6.3 W</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 4.6초, Code 개발 도구 &#183; CPU 활동 1.5초, Windows Search Indexer &#183; CPU 활동 0.8초</td></tr>
+        <tr><td data-label="구간"><details class="time-detail"><summary>#35</summary><div><span>5월 20일 09:44</span><span>1분</span></div></details></td><td data-label="조건">Samsung 모드 Optimized &#183; 수동 메모: Samsung High Performance + Windows Balanced &#183; 밝기 21-40% &#183; 120Hz &#183; 절전 (Energy Saver) ON &#183; 해상도 1920x1080</td><td data-label="실제 평균">24.00 W</td><td data-label="기준 범위">7.4-13.8 W</td><td data-label="판정">매우 높음 &#183; +10.2 W</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 4.6초, Code 개발 도구 &#183; CPU 활동 1.5초, Windows Search Indexer &#183; CPU 활동 0.8초</td></tr>
+        <tr><td data-label="구간"><details class="time-detail"><summary>#36</summary><div><span>5월 20일 09:45</span><span>1분</span></div></details></td><td data-label="조건">Samsung 모드 Optimized &#183; 수동 메모: Samsung High Performance + Windows Balanced &#183; 60Hz &#183; 절전 (Energy Saver) OFF &#183; 해상도 1920x1080</td><td data-label="실제 평균">13.20 W</td><td data-label="기준 범위">7.5-13.5 W</td><td data-label="판정">보통 &#183; 범위 내</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 1.2초, Code 개발 도구 &#183; CPU 활동 0.8초</td></tr>
+        <tr><td data-label="구간"><details class="time-detail"><summary>#37</summary><div><span>5월 20일 09:46</span><span>1분</span></div></details></td><td data-label="조건">Samsung 모드 Optimized &#183; 수동 메모: Samsung High Performance + Windows Balanced &#183; 밝기 61-80% &#183; 120Hz &#183; 절전 (Energy Saver) ON &#183; 해상도 1920x1080</td><td data-label="실제 평균">14.55 W</td><td data-label="기준 범위">8.3-15.0 W</td><td data-label="판정">보통 &#183; 범위 내</td><td data-label="같이 높았던 CPU 활동">Code 개발 도구 &#183; CPU 활동 2.0초, Microsoft Edge &#183; CPU 활동 1.7초</td></tr>
+        <tr><td data-label="구간"><details class="time-detail"><summary>#38</summary><div><span>5월 20일 09:47</span><span>1분</span></div></details></td><td data-label="조건">Samsung 모드 Optimized &#183; 수동 메모: Samsung High Performance + Windows Balanced &#183; 밝기 81-100% &#183; 120Hz &#183; 절전 (Energy Saver) OFF &#183; 해상도 1920x1080</td><td data-label="실제 평균">15.90 W</td><td data-label="기준 범위">9.7-16.4 W</td><td data-label="판정">보통 &#183; 범위 내</td><td data-label="같이 높았던 CPU 활동">Code 개발 도구 &#183; CPU 활동 2.0초, Microsoft Edge &#183; CPU 활동 1.7초</td></tr>
+        <tr><td data-label="구간"><details class="time-detail"><summary>#39</summary><div><span>5월 20일 09:48</span><span>1분</span></div></details></td><td data-label="조건">Samsung 모드 Optimized &#183; 수동 메모: Samsung High Performance + Windows Balanced &#183; 밝기 21-40% &#183; 60Hz &#183; 절전 (Energy Saver) ON &#183; 해상도 1920x1080</td><td data-label="실제 평균">17.25 W</td><td data-label="기준 범위">6.7-12.7 W</td><td data-label="판정">높음 &#183; +4.6 W</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 3.5초, Code 개발 도구 &#183; CPU 활동 1.2초, Windows Terminal &#183; CPU 활동 0.7초</td></tr>
+        <tr><td data-label="구간"><details class="time-detail"><summary>#40</summary><div><span>5월 20일 09:49</span><span>1분</span></div></details></td><td data-label="조건">Samsung 모드 Optimized &#183; 수동 메모: Samsung High Performance + Windows Balanced &#183; 밝기 41-60% &#183; 120Hz &#183; 절전 (Energy Saver) OFF &#183; 해상도 1920x1080</td><td data-label="실제 평균">18.60 W</td><td data-label="기준 범위">8.6-15.2 W</td><td data-label="판정">높음 &#183; +3.4 W</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 3.5초, Code 개발 도구 &#183; CPU 활동 1.2초, Windows Terminal &#183; CPU 활동 0.7초</td></tr>
+      </tbody>
+    </table>
+  </div>
+</details>
+    <details class="table-card table-details">
+  <summary class="table-summary"><div class="summary-text"><strong>프로그램별 CPU 활동</strong><div class="table-subtitle">전체 구간: 2026년 5월 20일 09:00-09:49 (총 49분)</div></div></summary>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>프로그램</th><th>관측 시간</th><th>CPU 활동 누적</th><th>관측 중 평균 소비전력</th><th>기준 범위 초과 시간</th></tr></thead>
+      <tbody>
+        <tr><td data-label="프로그램"><span class="process-name-wrap"><span class="process-name">Microsoft Edge</span><span class="process-help" tabindex="0" aria-label="웹 브라우저입니다. 여러 탭, 확장 프로그램, 영상 재생, 웹앱 활동이 모두 Edge 프로세스로 합쳐 보일 수 있습니다." data-tooltip="웹 브라우저입니다. 여러 탭, 확장 프로그램, 영상 재생, 웹앱 활동이 모두 Edge 프로세스로 합쳐 보일 수 있습니다.">?</span></span></td><td data-label="관측 시간">40분</td><td data-label="CPU 활동 누적">85.9초</td><td data-label="관측 중 평균 소비전력">15.07 W</td><td data-label="기준 범위 초과 시간">20분</td></tr>
+        <tr><td data-label="프로그램"><span class="process-name-wrap"><span class="process-name">Code 개발 도구</span><span class="process-help" tabindex="0" aria-label="Windows에는 Code라는 이름으로 기록됐습니다. Codex, Visual Studio Code, Cursor 같은 코드 편집기나 IDE가 이 이름으로 보일 수 있어 정확한 제품명은 구분하지 않습니다." data-tooltip="Windows에는 Code라는 이름으로 기록됐습니다. Codex, Visual Studio Code, Cursor 같은 코드 편집기나 IDE가 이 이름으로 보일 수 있어 정확한 제품명은 구분하지 않습니다.">?</span></span></td><td data-label="관측 시간">33분</td><td data-label="CPU 활동 누적">42.3초</td><td data-label="관측 중 평균 소비전력">16.35 W</td><td data-label="기준 범위 초과 시간">20분</td></tr>
+        <tr><td data-label="프로그램"><span class="process-name-wrap"><span class="process-name">Windows Terminal</span><span class="process-help" tabindex="0" aria-label="PowerShell, 명령 프롬프트, WSL 같은 셸을 여는 터미널 앱입니다. 터미널 자체보다 그 안에서 실행한 명령, 빌드, 개발 작업의 영향일 수 있습니다." data-tooltip="PowerShell, 명령 프롬프트, WSL 같은 셸을 여는 터미널 앱입니다. 터미널 자체보다 그 안에서 실행한 명령, 빌드, 개발 작업의 영향일 수 있습니다.">?</span></span></td><td data-label="관측 시간">10분</td><td data-label="CPU 활동 누적">7.0초</td><td data-label="관측 중 평균 소비전력">18.36 W</td><td data-label="기준 범위 초과 시간">10분</td></tr>
+        <tr><td data-label="프로그램"><span class="process-name-wrap"><span class="process-name">Windows Search Indexer</span><span class="process-help" tabindex="0" aria-label="Windows 검색을 빠르게 하려고 파일 이름, 속성, 일부 내용을 색인으로 정리하는 서비스입니다. 새 파일이 많거나 색인을 다시 만들 때 CPU와 디스크 활동이 늘 수 있습니다." data-tooltip="Windows 검색을 빠르게 하려고 파일 이름, 속성, 일부 내용을 색인으로 정리하는 서비스입니다. 새 파일이 많거나 색인을 다시 만들 때 CPU와 디스크 활동이 늘 수 있습니다.">?</span></span></td><td data-label="관측 시간">5분</td><td data-label="CPU 활동 누적">4.0초</td><td data-label="관측 중 평균 소비전력">21.79 W</td><td data-label="기준 범위 초과 시간">5분</td></tr>
+        <tr><td data-label="프로그램"><span class="process-name-wrap"><span class="process-name">System</span><span class="process-help" tabindex="0" aria-label="개별 앱이 아니라 Windows 커널과 장치 드라이버 쪽 활동입니다. 디스크, 네트워크, 그래픽, 전원 관리 드라이버 작업이 포함될 수 있어 원인은 아래 시간대의 사용 상황과 함께 봐야 합니다." data-tooltip="개별 앱이 아니라 Windows 커널과 장치 드라이버 쪽 활동입니다. 디스크, 네트워크, 그래픽, 전원 관리 드라이버 작업이 포함될 수 있어 원인은 아래 시간대의 사용 상황과 함께 봐야 합니다.">?</span></span></td><td data-label="관측 시간">7분</td><td data-label="CPU 활동 누적">3.5초</td><td data-label="관측 중 평균 소비전력">9.07 W</td><td data-label="기준 범위 초과 시간">0초</td></tr>
+      </tbody>
+    </table>
+  </div>
+</details>
+    <details class="table-card table-details">
+  <summary class="table-summary"><div class="summary-text"><strong>소비전력이 높았던 시점</strong><div class="table-subtitle">전체 구간: 2026년 5월 20일 09:00-09:49 (총 49분)</div></div></summary>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>상세 시간</th><th>잔량</th><th>소비전력 W</th><th>수동 태그</th><th>밝기</th><th>주사율</th><th>절전</th><th>같이 높았던 CPU 활동</th></tr></thead>
+      <tbody>
+        <tr><td data-label="상세 시간"><details class="time-detail"><summary>보기</summary><div><span>5월 20일 09:44</span><span>1분</span></div></details></td><td data-label="잔량">72%</td><td data-label="소비전력 W">24.00</td><td data-label="수동 태그">Samsung High Performance + Windows Balanced</td><td data-label="밝기">25</td><td data-label="주사율">120</td><td data-label="절전">On</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 4.6초, Code 개발 도구 &#183; CPU 활동 1.5초, Windows Search Indexer &#183; CPU 활동 0.8초</td></tr>
+        <tr><td data-label="상세 시간"><details class="time-detail"><summary>보기</summary><div><span>5월 20일 09:43</span><span>1분</span></div></details></td><td data-label="잔량">72%</td><td data-label="소비전력 W">22.65</td><td data-label="수동 태그">Samsung High Performance + Windows Balanced</td><td data-label="밝기">85</td><td data-label="주사율">120</td><td data-label="절전">Off</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 4.6초, Code 개발 도구 &#183; CPU 활동 1.5초, Windows Search Indexer &#183; CPU 활동 0.8초</td></tr>
+        <tr><td data-label="상세 시간"><details class="time-detail"><summary>보기</summary><div><span>5월 20일 09:42</span><span>1분</span></div></details></td><td data-label="잔량">73%</td><td data-label="소비전력 W">21.30</td><td data-label="수동 태그">Samsung High Performance + Windows Balanced</td><td data-label="밝기">65</td><td data-label="주사율">60</td><td data-label="절전">On</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 4.6초, Code 개발 도구 &#183; CPU 활동 1.5초, Windows Search Indexer &#183; CPU 활동 0.8초</td></tr>
+        <tr><td data-label="상세 시간"><details class="time-detail"><summary>보기</summary><div><span>5월 20일 09:35</span><span>1분</span></div></details></td><td data-label="잔량">77%</td><td data-label="소비전력 W">20.50</td><td data-label="수동 태그">Samsung Optimized + Windows Balanced</td><td data-label="밝기"></td><td data-label="주사율">120</td><td data-label="절전">Off</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 4.6초, Code 개발 도구 &#183; CPU 활동 1.5초, Windows Search Indexer &#183; CPU 활동 0.8초</td></tr>
+        <tr><td data-label="상세 시간"><details class="time-detail"><summary>보기</summary><div><span>5월 20일 09:26</span><span>1분</span></div></details></td><td data-label="잔량">82%</td><td data-label="소비전력 W">20.50</td><td data-label="수동 태그">Samsung Optimized + Windows Balanced</td><td data-label="밝기">65</td><td data-label="주사율">120</td><td data-label="절전">On</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 4.6초, Code 개발 도구 &#183; CPU 활동 1.5초, Windows Search Indexer &#183; CPU 활동 0.8초</td></tr>
+        <tr><td data-label="상세 시간"><details class="time-detail"><summary>보기</summary><div><span>5월 20일 09:41</span><span>1분</span></div></details></td><td data-label="잔량">73%</td><td data-label="소비전력 W">19.95</td><td data-label="수동 태그">Samsung High Performance + Windows Balanced</td><td data-label="밝기">45</td><td data-label="주사율">120</td><td data-label="절전">Off</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 3.5초, Code 개발 도구 &#183; CPU 활동 1.2초, Windows Terminal &#183; CPU 활동 0.7초</td></tr>
+        <tr><td data-label="상세 시간"><details class="time-detail"><summary>보기</summary><div><span>5월 20일 09:25</span><span>1분</span></div></details></td><td data-label="잔량">83%</td><td data-label="소비전력 W">19.15</td><td data-label="수동 태그">Samsung Optimized + Windows Balanced</td><td data-label="밝기"></td><td data-label="주사율">120</td><td data-label="절전">Off</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 3.5초, Code 개발 도구 &#183; CPU 활동 1.2초, Windows Terminal &#183; CPU 활동 0.7초</td></tr>
+        <tr><td data-label="상세 시간"><details class="time-detail"><summary>보기</summary><div><span>5월 20일 09:34</span><span>1분</span></div></details></td><td data-label="잔량">78%</td><td data-label="소비전력 W">19.15</td><td data-label="수동 태그">Samsung Optimized + Windows Balanced</td><td data-label="밝기">65</td><td data-label="주사율">120</td><td data-label="절전">On</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 3.5초, Code 개발 도구 &#183; CPU 활동 1.2초, Windows Terminal &#183; CPU 활동 0.7초</td></tr>
+        <tr><td data-label="상세 시간"><details class="time-detail"><summary>보기</summary><div><span>5월 20일 09:40</span><span>1분</span></div></details></td><td data-label="잔량">74%</td><td data-label="소비전력 W">18.60</td><td data-label="수동 태그">Samsung High Performance + Windows Balanced</td><td data-label="밝기"></td><td data-label="주사율">120</td><td data-label="절전">On</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 3.5초, Code 개발 도구 &#183; CPU 활동 1.2초, Windows Terminal &#183; CPU 활동 0.7초</td></tr>
+        <tr><td data-label="상세 시간"><details class="time-detail"><summary>보기</summary><div><span>5월 20일 09:49</span><span>1분</span></div></details></td><td data-label="잔량">69%</td><td data-label="소비전력 W">18.60</td><td data-label="수동 태그">Samsung High Performance + Windows Balanced</td><td data-label="밝기">45</td><td data-label="주사율">120</td><td data-label="절전">Off</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 3.5초, Code 개발 도구 &#183; CPU 활동 1.2초, Windows Terminal &#183; CPU 활동 0.7초</td></tr>
+        <tr><td data-label="상세 시간"><details class="time-detail"><summary>보기</summary><div><span>5월 20일 09:17</span><span>1분</span></div></details></td><td data-label="잔량">88%</td><td data-label="소비전력 W">18.00</td><td data-label="수동 태그">Samsung Silent + Windows Energy Saver</td><td data-label="밝기">45</td><td data-label="주사율">120</td><td data-label="절전">Off</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 3.5초, Code 개발 도구 &#183; CPU 활동 1.2초, Windows Terminal &#183; CPU 활동 0.7초</td></tr>
+        <tr><td data-label="상세 시간"><details class="time-detail"><summary>보기</summary><div><span>5월 20일 09:24</span><span>1분</span></div></details></td><td data-label="잔량">84%</td><td data-label="소비전력 W">17.80</td><td data-label="수동 태그">Samsung Optimized + Windows Balanced</td><td data-label="밝기">25</td><td data-label="주사율">60</td><td data-label="절전">On</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 3.5초, Code 개발 도구 &#183; CPU 활동 1.2초, Windows Terminal &#183; CPU 활동 0.7초</td></tr>
+        <tr><td data-label="상세 시간"><details class="time-detail"><summary>보기</summary><div><span>5월 20일 09:33</span><span>1분</span></div></details></td><td data-label="잔량">78%</td><td data-label="소비전력 W">17.80</td><td data-label="수동 태그">Samsung Optimized + Windows Balanced</td><td data-label="밝기">45</td><td data-label="주사율">60</td><td data-label="절전">Off</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 3.5초, Code 개발 도구 &#183; CPU 활동 1.2초, Windows Terminal &#183; CPU 활동 0.7초</td></tr>
+        <tr><td data-label="상세 시간"><details class="time-detail"><summary>보기</summary><div><span>5월 20일 09:48</span><span>1분</span></div></details></td><td data-label="잔량">69%</td><td data-label="소비전력 W">17.25</td><td data-label="수동 태그">Samsung High Performance + Windows Balanced</td><td data-label="밝기">25</td><td data-label="주사율">60</td><td data-label="절전">On</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 3.5초, Code 개발 도구 &#183; CPU 활동 1.2초, Windows Terminal &#183; CPU 활동 0.7초</td></tr>
+        <tr><td data-label="상세 시간"><details class="time-detail"><summary>보기</summary><div><span>5월 20일 09:39</span><span>1분</span></div></details></td><td data-label="잔량">75%</td><td data-label="소비전력 W">17.25</td><td data-label="수동 태그">Samsung High Performance + Windows Balanced</td><td data-label="밝기">85</td><td data-label="주사율">60</td><td data-label="절전">Off</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 3.5초, Code 개발 도구 &#183; CPU 활동 1.2초, Windows Terminal &#183; CPU 활동 0.7초</td></tr>
+        <tr><td data-label="상세 시간"><details class="time-detail"><summary>보기</summary><div><span>5월 20일 09:16</span><span>1분</span></div></details></td><td data-label="잔량">88%</td><td data-label="소비전력 W">16.65</td><td data-label="수동 태그">Samsung Silent + Windows Energy Saver</td><td data-label="밝기">25</td><td data-label="주사율">120</td><td data-label="절전">On</td><td data-label="같이 높았던 CPU 활동">Code 개발 도구 &#183; CPU 활동 2.0초, Microsoft Edge &#183; CPU 활동 1.7초</td></tr>
+        <tr><td data-label="상세 시간"><details class="time-detail"><summary>보기</summary><div><span>5월 20일 09:32</span><span>1분</span></div></details></td><td data-label="잔량">79%</td><td data-label="소비전력 W">16.45</td><td data-label="수동 태그">Samsung Optimized + Windows Balanced</td><td data-label="밝기">25</td><td data-label="주사율">120</td><td data-label="절전">On</td><td data-label="같이 높았던 CPU 활동">Code 개발 도구 &#183; CPU 활동 2.0초, Microsoft Edge &#183; CPU 활동 1.7초</td></tr>
+        <tr><td data-label="상세 시간"><details class="time-detail"><summary>보기</summary><div><span>5월 20일 09:47</span><span>1분</span></div></details></td><td data-label="잔량">70%</td><td data-label="소비전력 W">15.90</td><td data-label="수동 태그">Samsung High Performance + Windows Balanced</td><td data-label="밝기">85</td><td data-label="주사율">120</td><td data-label="절전">Off</td><td data-label="같이 높았던 CPU 활동">Code 개발 도구 &#183; CPU 활동 2.0초, Microsoft Edge &#183; CPU 활동 1.7초</td></tr>
+        <tr><td data-label="상세 시간"><details class="time-detail"><summary>보기</summary><div><span>5월 20일 09:38</span><span>1분</span></div></details></td><td data-label="잔량">75%</td><td data-label="소비전력 W">15.90</td><td data-label="수동 태그">Samsung High Performance + Windows Balanced</td><td data-label="밝기">65</td><td data-label="주사율">120</td><td data-label="절전">On</td><td data-label="같이 높았던 CPU 활동">Code 개발 도구 &#183; CPU 활동 2.0초, Microsoft Edge &#183; CPU 활동 1.7초</td></tr>
+        <tr><td data-label="상세 시간"><details class="time-detail"><summary>보기</summary><div><span>5월 20일 09:15</span><span>1분</span></div></details></td><td data-label="잔량">89%</td><td data-label="소비전력 W">15.30</td><td data-label="수동 태그">Samsung Silent + Windows Energy Saver</td><td data-label="밝기"></td><td data-label="주사율">60</td><td data-label="절전">Off</td><td data-label="같이 높았던 CPU 활동">Code 개발 도구 &#183; CPU 활동 2.0초, Microsoft Edge &#183; CPU 활동 1.7초</td></tr>
+        <tr><td data-label="상세 시간"><details class="time-detail"><summary>보기</summary><div><span>5월 20일 09:31</span><span>1분</span></div></details></td><td data-label="잔량">79%</td><td data-label="소비전력 W">15.10</td><td data-label="수동 태그">Samsung Optimized + Windows Balanced</td><td data-label="밝기">85</td><td data-label="주사율">120</td><td data-label="절전">Off</td><td data-label="같이 높았던 CPU 활동">Code 개발 도구 &#183; CPU 활동 2.0초, Microsoft Edge &#183; CPU 활동 1.7초</td></tr>
+        <tr><td data-label="상세 시간"><details class="time-detail"><summary>보기</summary><div><span>5월 20일 09:46</span><span>1분</span></div></details></td><td data-label="잔량">70%</td><td data-label="소비전력 W">14.55</td><td data-label="수동 태그">Samsung High Performance + Windows Balanced</td><td data-label="밝기">65</td><td data-label="주사율">120</td><td data-label="절전">On</td><td data-label="같이 높았던 CPU 활동">Code 개발 도구 &#183; CPU 활동 2.0초, Microsoft Edge &#183; CPU 활동 1.7초</td></tr>
+        <tr><td data-label="상세 시간"><details class="time-detail"><summary>보기</summary><div><span>5월 20일 09:23</span><span>1분</span></div></details></td><td data-label="잔량">84%</td><td data-label="소비전력 W">13.95</td><td data-label="수동 태그">Samsung Silent + Windows Energy Saver</td><td data-label="밝기">85</td><td data-label="주사율">120</td><td data-label="절전">Off</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 1.2초, Code 개발 도구 &#183; CPU 활동 0.8초</td></tr>
+        <tr><td data-label="상세 시간"><details class="time-detail"><summary>보기</summary><div><span>5월 20일 09:14</span><span>1분</span></div></details></td><td data-label="잔량">90%</td><td data-label="소비전력 W">13.95</td><td data-label="수동 태그">Samsung Silent + Windows Energy Saver</td><td data-label="밝기">65</td><td data-label="주사율">120</td><td data-label="절전">On</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 1.2초, Code 개발 도구 &#183; CPU 활동 0.8초</td></tr>
+        <tr><td data-label="상세 시간"><details class="time-detail"><summary>보기</summary><div><span>5월 20일 09:30</span><span>1분</span></div></details></td><td data-label="잔량">80%</td><td data-label="소비전력 W">13.75</td><td data-label="수동 태그">Samsung Optimized + Windows Balanced</td><td data-label="밝기"></td><td data-label="주사율">60</td><td data-label="절전">On</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 1.2초, Code 개발 도구 &#183; CPU 활동 0.8초</td></tr>
+        <tr><td data-label="상세 시간"><details class="time-detail"><summary>보기</summary><div><span>5월 20일 09:45</span><span>1분</span></div></details></td><td data-label="잔량">71%</td><td data-label="소비전력 W">13.20</td><td data-label="수동 태그">Samsung High Performance + Windows Balanced</td><td data-label="밝기"></td><td data-label="주사율">60</td><td data-label="절전">Off</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 1.2초, Code 개발 도구 &#183; CPU 활동 0.8초</td></tr>
+        <tr><td data-label="상세 시간"><details class="time-detail"><summary>보기</summary><div><span>5월 20일 09:13</span><span>1분</span></div></details></td><td data-label="잔량">90%</td><td data-label="소비전력 W">12.60</td><td data-label="수동 태그">Samsung Silent + Windows Energy Saver</td><td data-label="밝기">45</td><td data-label="주사율">120</td><td data-label="절전">Off</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 1.2초, Code 개발 도구 &#183; CPU 활동 0.8초</td></tr>
+        <tr><td data-label="상세 시간"><details class="time-detail"><summary>보기</summary><div><span>5월 20일 09:22</span><span>1분</span></div></details></td><td data-label="잔량">85%</td><td data-label="소비전력 W">12.60</td><td data-label="수동 태그">Samsung Silent + Windows Energy Saver</td><td data-label="밝기">65</td><td data-label="주사율">120</td><td data-label="절전">On</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 1.2초, Code 개발 도구 &#183; CPU 활동 0.8초</td></tr>
+        <tr><td data-label="상세 시간"><details class="time-detail"><summary>보기</summary><div><span>5월 20일 09:29</span><span>1분</span></div></details></td><td data-label="잔량">81%</td><td data-label="소비전력 W">12.40</td><td data-label="수동 태그">Samsung Optimized + Windows Balanced</td><td data-label="밝기">45</td><td data-label="주사율">120</td><td data-label="절전">Off</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 1.2초, Code 개발 도구 &#183; CPU 활동 0.8초</td></tr>
+        <tr><td data-label="상세 시간"><details class="time-detail"><summary>보기</summary><div><span>5월 20일 09:12</span><span>1분</span></div></details></td><td data-label="잔량">91%</td><td data-label="소비전력 W">11.25</td><td data-label="수동 태그">Samsung Silent + Windows Energy Saver</td><td data-label="밝기">25</td><td data-label="주사율">60</td><td data-label="절전">On</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 1.2초, Code 개발 도구 &#183; CPU 활동 0.8초</td></tr>
+        <tr><td data-label="상세 시간"><details class="time-detail"><summary>보기</summary><div><span>5월 20일 09:21</span><span>1분</span></div></details></td><td data-label="잔량">85%</td><td data-label="소비전력 W">11.25</td><td data-label="수동 태그">Samsung Silent + Windows Energy Saver</td><td data-label="밝기">45</td><td data-label="주사율">60</td><td data-label="절전">Off</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 1.2초, Code 개발 도구 &#183; CPU 활동 0.8초</td></tr>
+        <tr><td data-label="상세 시간"><details class="time-detail"><summary>보기</summary><div><span>5월 20일 09:37</span><span>1분</span></div></details></td><td data-label="잔량">76%</td><td data-label="소비전력 W">11.05</td><td data-label="수동 태그">Samsung Optimized + Windows Balanced</td><td data-label="밝기">45</td><td data-label="주사율">120</td><td data-label="절전">Off</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 1.2초, Code 개발 도구 &#183; CPU 활동 0.8초</td></tr>
+        <tr><td data-label="상세 시간"><details class="time-detail"><summary>보기</summary><div><span>5월 20일 09:28</span><span>1분</span></div></details></td><td data-label="잔량">81%</td><td data-label="소비전력 W">11.05</td><td data-label="수동 태그">Samsung Optimized + Windows Balanced</td><td data-label="밝기">25</td><td data-label="주사율">120</td><td data-label="절전">On</td><td data-label="같이 높았던 CPU 활동">Microsoft Edge &#183; CPU 활동 1.2초, Code 개발 도구 &#183; CPU 활동 0.8초</td></tr>
+        <tr><td data-label="상세 시간"><details class="time-detail"><summary>보기</summary><div><span>5월 20일 09:11</span><span>1분</span></div></details></td><td data-label="잔량">91%</td><td data-label="소비전력 W">9.90</td><td data-label="수동 태그">Samsung Silent + Windows Energy Saver</td><td data-label="밝기">85</td><td data-label="주사율">120</td><td data-label="절전">Off</td><td data-label="같이 높았던 CPU 활동">System &#183; CPU 활동 0.5초, Microsoft Edge &#183; CPU 활동 0.4초</td></tr>
+        <tr><td data-label="상세 시간"><details class="time-detail"><summary>보기</summary><div><span>5월 20일 09:20</span><span>1분</span></div></details></td><td data-label="잔량">86%</td><td data-label="소비전력 W">9.90</td><td data-label="수동 태그">Samsung Silent + Windows Energy Saver</td><td data-label="밝기"></td><td data-label="주사율">120</td><td data-label="절전">On</td><td data-label="같이 높았던 CPU 활동">System &#183; CPU 활동 0.5초, Microsoft Edge &#183; CPU 활동 0.4초</td></tr>
+        <tr><td data-label="상세 시간"><details class="time-detail"><summary>보기</summary><div><span>5월 20일 09:36</span><span>1분</span></div></details></td><td data-label="잔량">76%</td><td data-label="소비전력 W">9.70</td><td data-label="수동 태그">Samsung Optimized + Windows Balanced</td><td data-label="밝기">25</td><td data-label="주사율">60</td><td data-label="절전">On</td><td data-label="같이 높았던 CPU 활동">System &#183; CPU 활동 0.5초, Microsoft Edge &#183; CPU 활동 0.4초</td></tr>
+        <tr><td data-label="상세 시간"><details class="time-detail"><summary>보기</summary><div><span>5월 20일 09:27</span><span>1분</span></div></details></td><td data-label="잔량">82%</td><td data-label="소비전력 W">9.70</td><td data-label="수동 태그">Samsung Optimized + Windows Balanced</td><td data-label="밝기">85</td><td data-label="주사율">60</td><td data-label="절전">Off</td><td data-label="같이 높았던 CPU 활동">System &#183; CPU 활동 0.5초, Microsoft Edge &#183; CPU 활동 0.4초</td></tr>
+        <tr><td data-label="상세 시간"><details class="time-detail"><summary>보기</summary><div><span>5월 20일 09:10</span><span>1분</span></div></details></td><td data-label="잔량">92%</td><td data-label="소비전력 W">8.55</td><td data-label="수동 태그">Samsung Silent + Windows Energy Saver</td><td data-label="밝기"></td><td data-label="주사율">120</td><td data-label="절전">On</td><td data-label="같이 높았던 CPU 활동">System &#183; CPU 활동 0.5초, Microsoft Edge &#183; CPU 활동 0.4초</td></tr>
+        <tr><td data-label="상세 시간"><details class="time-detail"><summary>보기</summary><div><span>5월 20일 09:19</span><span>1분</span></div></details></td><td data-label="잔량">87%</td><td data-label="소비전력 W">8.55</td><td data-label="수동 태그">Samsung Silent + Windows Energy Saver</td><td data-label="밝기">85</td><td data-label="주사율">120</td><td data-label="절전">Off</td><td data-label="같이 높았던 CPU 활동">System &#183; CPU 활동 0.5초, Microsoft Edge &#183; CPU 활동 0.4초</td></tr>
+        <tr><td data-label="상세 시간"><details class="time-detail"><summary>보기</summary><div><span>5월 20일 09:18</span><span>1분</span></div></details></td><td data-label="잔량">87%</td><td data-label="소비전력 W">7.20</td><td data-label="수동 태그">Samsung Silent + Windows Energy Saver</td><td data-label="밝기">65</td><td data-label="주사율">60</td><td data-label="절전">On</td><td data-label="같이 높았던 CPU 활동">System &#183; CPU 활동 0.5초, Microsoft Edge &#183; CPU 활동 0.4초</td></tr>
+      </tbody>
+    </table>
+  </div>
+</details>
+
+    <footer>
+      <div>생성 시간: 2026-06-01 00:54:15</div>
+      <div>이 리포트는 배터리 고장 여부를 단독으로 확정하지 않고, 배터리 효율과 측정 구간의 시스템 소비전력을 분리해 보여줍니다.</div>
+      <div>이 리포트는 Windows와 기기 펌웨어가 보고한 배터리 값을 사용합니다. 값은 기기와 드라이버 상태에 따라 달라질 수 있습니다.</div>
+    </footer>
+  </main>
+</body>
+</html>
