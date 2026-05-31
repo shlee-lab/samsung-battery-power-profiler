@@ -4,6 +4,8 @@ Offline Windows battery power diagnostics and self-contained HTML report generat
 
 Windows 노트북의 배터리 사용 중 소비전력, 배터리 상태, 전원 설정, 화면 조건, 주요 CPU 활동을 기록하고 한눈에 볼 수 있는 HTML 리포트를 만듭니다.
 
+[샘플 리포트 보기](https://suhyeonlee.com/samsung-battery-power-profiler/) · [Open sample report](https://suhyeonlee.com/samsung-battery-power-profiler/)
+
 ## 한국어
 
 ### 이 도구는 무엇인가요?
@@ -70,6 +72,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\BatteryProfiler.ps1 -Langu
 ```
 
 ### 샘플 리포트
+
+웹에서 바로 볼 수 있습니다.
+
+[샘플 리포트 열기](https://suhyeonlee.com/samsung-battery-power-profiler/)
 
 샘플 리포트는 다음 파일입니다.
 
@@ -240,6 +246,10 @@ Session CSV files are saved under:
 ```
 
 ### Sample Report
+
+A sample report is available online.
+
+[Open sample report](https://suhyeonlee.com/samsung-battery-power-profiler/)
 
 A sanitized sample report is included at:
 
